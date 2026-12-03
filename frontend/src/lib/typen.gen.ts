@@ -50,7 +50,7 @@ export type Zone = 'heim' | 'fern' | 'extern';
  */
 export type Knotenzustand = 'erreichbar' | 'nicht_erreichbar' | 'schlaeft';
 /**
- * Speicherdruck eines Rechners, wie sein Maschinenraum ihn misst (auf dem Mac kern.memorystatus_vm_pressure_level).
+ * Speicherdruck des Systems (auf dem Mac kern.memorystatus_vm_pressure_level), wie die Aktivitätsanzeige ihn zeigt.
  *
  * This interface was referenced by `Leitstelle`'s JSON-Schema
  * via the `definition` "Speicherdruck".
@@ -277,6 +277,7 @@ export interface Regelwerk {
   grafik_anteil_ohne_messung: number;
   speicher_rest_gb: number;
   messung_gilt_s: number;
+  ladefrist_s: number;
   bedarfsfrist_s: number;
   entladen_nach_s: number;
   halten_hoechstens_s: number;

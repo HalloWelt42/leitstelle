@@ -1411,16 +1411,29 @@ class Betrieb:
         self.orte[kennung] = ModellOrt(schluessel=schluessel, weitere=(self.ort(vorbild).schluessel, stufe))
         self.modell_laden(kennung)
 
+    def ladefrist_s(self, modell: str) -> float:
+        """Längste erlaubte Ladedauer (LS-37): der Regelwert, mindestens das Vierfache der gemessenen Ladezeit."""
+        m = self.verbund.modelle[modell]
+        d = self.verbund.dienste[m.dienst]
+        gemessen = self.messwerk.ladezeit(m.familie, d.knoten or "", m.gb)
+        return max(self.verbund.regelwerk.ladefrist_s, 4 * gemessen.sekunden if gemessen.gemessen else 0.0)
+
     async def _laden(self, modell: str) -> None:
         m = self.verbund.modelle[modell]
         d = self.verbund.dienste[m.dienst]
+        frist = self.ladefrist_s(modell)
         start = self.uhr.jetzt()
         try:
-            await self._start_abwarten(modell, d.knoten)
+            await self._start_abwarten(modell, d.knoten, frist)
             start = self.uhr.jetzt()
             ort = self.ort(modell)
             adapter = self.adapter[d.kennung]
-            instanz = await (adapter.instanz_laden(*ort.weitere) if ort.weitere else adapter.laden(ort.schluessel))
+            aufruf = adapter.instanz_laden(*ort.weitere) if ort.weitere else adapter.laden(ort.schluessel)
+            try:
+                instanz = await asyncio.wait_for(aufruf, timeout=frist)
+            except TimeoutError:
+                # Ohne Frist blieb ein Modell für immer auf "laedt" und wartende Aufträge ohne Antwort (LS-37)
+                raise DienstFehler("ladefrist", f"Laden dauerte länger als {frist:.0f} s, ohne Antwort von {d.name}") from None
         except DienstFehler as f:
             self._bewegung(modell, Richtung.LADEN, start, Ausgang.ABGELEHNT, f.meldung)
             self._laden_gescheitert(modell, f)
@@ -1443,23 +1456,26 @@ class Betrieb:
             self.ladeaufgaben.pop(modell, None)
             self.anstossen()
 
-    async def _start_abwarten(self, modell: str, knoten: str | None) -> None:
-        """Erst frei, dann laden (LS-38): was für dieses Laden weicht, muss den Speicher wirklich hergegeben haben, und wo
-        der Maschinenraum misst, muss eine Messung danach den Platz zeigen. Wartet höchstens so lange, wie eine Messung
-        gilt; fehlt der Platz dann noch, scheitert die Ladung wie eine abgelehnte (Pause, Aufträge warten neu)."""
-        frist = self.verbund.regelwerk.messung_gilt_s
-        ende = asyncio.get_running_loop().time() + frist
+    async def _start_abwarten(self, modell: str, knoten: str | None, frist_entladen_s: float) -> None:
+        """Erst frei, dann laden (LS-38): was für dieses Laden weicht, muss den Speicher wirklich hergegeben haben (höchstens
+        die Ladefrist lang, LS-37), und wo der Maschinenraum misst, muss eine Messung danach den Platz zeigen. Darauf wartet
+        die Ladung höchstens so lange, wie eine Messung gilt; fehlt der Platz dann noch, scheitert sie wie eine abgelehnte
+        (Pause, Aufträge warten neu)."""
+        schleife = asyncio.get_running_loop()
+        gilt = self.verbund.regelwerk.messung_gilt_s
+        ende: float | None = None
         try:
             while True:
                 if laufend := self.entladungen.get(knoten or ""):
-                    await asyncio.gather(*laufend, return_exceptions=True)
+                    await asyncio.wait(set(laufend), timeout=frist_entladen_s)
                 self._zeit_setzen()
                 p = speicherlage.start_pruefen(self.verbund, modell)
                 if p.darf:
                     return
-                rest = ende - asyncio.get_running_loop().time()
+                ende = ende if ende is not None else schleife.time() + gilt
+                rest = ende - schleife.time()
                 if not p.warten or rest <= 0:
-                    raise DienstFehler("modell_passt_nicht", p.grund if not p.warten else f"{p.grund}, länger als {frist:.0f} s", wiederholbar=True)
+                    raise DienstFehler("modell_passt_nicht", p.grund if not p.warten else f"{p.grund}, länger als {gilt:.0f} s", wiederholbar=True)
                 if self.ladewarten.get(modell) != p.grund:
                     self.ladewarten[modell] = p.grund
                     self.geaendert()

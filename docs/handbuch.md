@@ -169,6 +169,9 @@ Dienst anhalten, Archiv in den Datenordner entpacken, starten; Probe wie in Schr
   Appkern der Apps wartet eine Weile und versucht es erneut.
 - Modelle laden nicht: der Läufer am Mac schläft oder lauscht nur lokal (Netzwerk des Läufers, siehe
   [[Grundlage Mac]]), oder das Budget des Rechners reicht nicht (Oberfläche, Modelle).
+- Ein Modell steht lange auf "lädt": Nach der Ladefrist (Regelwert, Vorgabe 600 s, mindestens das Vierfache der gemessenen
+  Ladezeit) gilt das Laden als gescheitert (Grund `ladefrist`), das Modell wird wieder frei und versucht es nach einer
+  Pause erneut (LS-37). Hängt es öfter, den Läufer am Mac neu starten.
 - In der Übersicht steht "Zugriffe am Leitstand vorbei": ein Programm spricht ein Modell des Rechners ohne die Leitstelle
   an oder hält ein eigenes Modell im Speicher. Unter Knoten stehen Wer, Prozess und Arbeitsordner; das Programm auf die
   Leitstelle umstellen. "Vermutlich die Leitstelle selbst (direkter Weg)" zählt nicht: die Leitstelle spricht den Läufer

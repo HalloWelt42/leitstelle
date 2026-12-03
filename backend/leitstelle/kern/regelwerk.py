@@ -197,6 +197,10 @@ class Regelwerk(BaseModel):
         "Messung gilt", "So lange zählt die letzte Messung des Maschinenraums (echt freier Speicher, belegter Grafikspeicher, "
         "Speicherdruck) für die Ladeprüfung. Ist sie älter, wartet eine Ladung auf die nächste; nach einem Entladen immer auf eine "
         "spätere, damit nur wirklich freigegebener Speicher zählt.", E.SEKUNDEN, R.SPEICHER, 5, 300, 5)] = 20.0
+    ladefrist_s: Annotated[float, Regelwert(
+        "Ladefrist", "So lange darf das Laden eines Modells höchstens dauern, mindestens aber das Vierfache der gemessenen Ladezeit; "
+        "danach gilt es als gescheitert, das Modell wieder als frei und wartende Aufträge bekommen eine Antwort (LS-37).",
+        E.SEKUNDEN, R.SPEICHER, 30, 7200, 30)] = 600.0
     bedarfsfrist_s: Annotated[float, Regelwert(
         "Bedarfsfrist", "Wartet ein Auftrag auf Platz, darf ein Modell weichen, das so lange keinen Auftrag hatte.",
         E.SEKUNDEN, R.SPEICHER, 0, 86400, 10)] = 60.0
