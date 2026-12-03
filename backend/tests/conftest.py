@@ -22,10 +22,7 @@ def welt() -> Welt:
 def welt_mit(leerlauf_entladen: bool = False, **regeln) -> Welt:
     """Standard-Welt mit Regelwerk. Die Szenarien prüfen je eine Regel an vorgeladenen Modellen; "Entladen nach Leerlauf"
     (LS-14) würde diese gleich im ersten Takt entladen und ist darum hier aus, außer ein Test schaltet sie ein
-    (test_leerlauf_entladen.py und das Zusammenspiel aller Regeln). Die Grenze "Modelle höchstens" (LS-38) steht hier auf
-    dem ganzen Speicher: die Szenarien sind auf das Budget aus Speicher minus System gerechnet; die Grenze prüft
-    test_speichergrenze.py."""
-    regeln.setdefault("modelle_anteil_hoechstens", 1.0)
+    (test_leerlauf_entladen.py und das Zusammenspiel aller Regeln)."""
     schalter = dict(regeln.pop("szenarien_an", {}))
     schalter.setdefault(Massnahmenart.LEERLAUF_ENTLADEN, leerlauf_entladen)
     return standard_welt(Regelwerk(szenarien_an=schalter, **regeln))

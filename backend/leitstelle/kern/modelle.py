@@ -163,13 +163,11 @@ class Knoten(BaseModel):
             return Knotenzustand.SCHLAEFT
         return Knotenzustand.ERREICHBAR if self.erreichbar else Knotenzustand.NICHT_ERREICHBAR
 
-    def budget_gb(self, reserve_gb: float, anteil_hoechstens: float = 1.0) -> float:
-        """Speicher, den Modelle zusammen höchstens belegen dürfen: festes Budget oder Gesamtspeicher minus Reserve (die das
-        System abdeckt), in jedem Fall höchstens `anteil_hoechstens` des Gesamtspeichers (Grafikspeicher am Mac, LS-38)."""
-        grenze = self.speicher_gb * anteil_hoechstens
+    def budget_gb(self, reserve_gb: float) -> float:
+        """Speicher, den Modelle zusammen höchstens belegen dürfen."""
         if self.budget_fest_gb is not None:
-            return max(0.0, min(self.budget_fest_gb, self.speicher_gb - self.system_gb, grenze))
-        return max(0.0, min(self.speicher_gb - max(reserve_gb, self.system_gb), grenze))
+            return max(0.0, min(self.budget_fest_gb, self.speicher_gb - self.system_gb))
+        return max(0.0, self.speicher_gb - max(reserve_gb, self.system_gb))
 
 
 ART_MASCHINENRAUM = "agent"          # Adapterart der Dienste, die ein Maschinenraum startet und anhält
@@ -414,7 +412,7 @@ class Verbund(BaseModel):
 
     def frei_gb(self, knoten: str) -> float:
         k = self.knoten[knoten]
-        return k.budget_gb(self.regelwerk.budget_reserve_gb, self.regelwerk.modelle_anteil_hoechstens) - self.geladen_gb(knoten)
+        return k.budget_gb(self.regelwerk.budget_reserve_gb) - self.geladen_gb(knoten)
 
     def belegt_anteil(self, knoten: str) -> float:
         k = self.knoten[knoten]

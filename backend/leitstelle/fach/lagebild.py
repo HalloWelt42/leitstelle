@@ -360,7 +360,7 @@ def lagebild(b: Betrieb) -> Lagebild:
                            messwege=list(av.anmeldung.messwege) if av else [], messzeit_s=av.messzeit_s if av else None,
                            messwerte=av.messwerte if av else None)
         knoten.append(KnotenSicht(kennung=k.kennung, name=k.name, adresse=e.adresse, zone=k.zone, speicher_gb=k.speicher_gb, system_gb=k.system_gb,
-                                  budget_gb=round(k.budget_gb(r.budget_reserve_gb, r.modelle_anteil_hoechstens), 2), geladen_gb=round(v.geladen_gb(k.kennung), 2),
+                                  budget_gb=round(k.budget_gb(r.budget_reserve_gb), 2), geladen_gb=round(v.geladen_gb(k.kennung), 2),
                                   frei_gb=round(v.frei_gb(k.kennung), 2), belegt_anteil=round(v.belegt_anteil(k.kennung), 3), erreichbar=k.erreichbar,
                                   zustand=k.zustand, schlaeft_seit_s=k.schlaeft_seit_s, budget_fest_gb=k.budget_fest_gb, hintergrund_von=e.hintergrund_von, hintergrund_bis=e.hintergrund_bis,
                                   bevorzugt_fuer=[f for f in Faehigkeit if f in k.bevorzugt_fuer], akku_gesperrt=k.akku_gesperrt, akku_probe=v.akku_probewert(k.kennung), hintergrund_lage=k.hintergrund_lage_grund, agent=agent,
