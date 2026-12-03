@@ -52,6 +52,7 @@ class Lage:
     gleichzeitig_hoechst: int = 0
     abgebrochen: int = 0
     ladevorgaenge: list[str] = field(default_factory=list)
+    belegt_hoechst: float = 0.0      # höchste Belegung nach einem Laden (LS-38: zwei Ladungen zusammen nie über das Budget)
     entladevorgaenge: list[str] = field(default_factory=list)
     aus: bool = False                # antwortet nicht (503), etwa weil sein Rechner schläft
     aufrufe: int = 0                 # alle Anfragen, auch die Zustandsabfragen der Leitstelle
@@ -135,6 +136,7 @@ def schein_laeufer(lage: Lage | None = None) -> FastAPI:
         kennung = m.schluessel if m.schluessel not in m.instanzen else next(f"{m.schluessel}:{n}" for n in range(2, 1000) if f"{m.schluessel}:{n}" not in m.instanzen)
         m.instanzen.append(kennung)
         L().ladevorgaenge.append(m.schluessel)
+        L().belegt_hoechst = max(L().belegt_hoechst, L().belegt())
         return {"instance_id": kennung, "status": "loaded", "load_time_seconds": time.monotonic() - start}
 
     @app.post("/api/v1/models/unload")
@@ -144,7 +146,8 @@ def schein_laeufer(lage: Lage | None = None) -> FastAPI:
         if m is None or kennung not in m.instanzen:
             return JSONResponse({"error": {"message": f"instance {kennung} not loaded"}}, status_code=404)
         await asyncio.sleep(L().entladezeit_s)
-        m.instanzen.remove(kennung)
+        if kennung in m.instanzen:                    # ein Test kann die Instanz inzwischen selbst entfernt haben
+            m.instanzen.remove(kennung)
         L().entladevorgaenge.append(m.schluessel)
         return {"instance_id": kennung}
 

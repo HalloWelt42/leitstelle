@@ -273,6 +273,7 @@ export interface Regelwerk {
   max_umleitungen_je_auftrag: number;
   umschichter_takt_s: number;
   budget_reserve_gb: number;
+  grafik_reserve_anteil: number;
   grafik_reserve_gb: number;
   grafik_anteil_ohne_messung: number;
   speicher_rest_gb: number;
@@ -543,6 +544,7 @@ export interface Budget {
   speicher_quelle: Grenzquelle;
   grafik_grenze_gb: number | null;
   grafik_quelle: Grenzquelle;
+  grafik_reserve_gb: number | null;
   grafik_gb: number | null;
 }
 /**

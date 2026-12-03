@@ -159,6 +159,7 @@ class Knoten(BaseModel):
     # Messung (fehlt ohne Verbindung) und was die Leitstelle gerade entlädt
     grafik_grenze_gemessen_gb: float | None = None
     grafik_gemeinsam: bool | None = None
+    maschinenraum: bool = False               # ein Maschinenraum ist eingetragen (Schlüssel vergeben): ohne gültige Messung keine Ladung
     messung: Speichermessung | None = None
     entladungen: list[Entladung] = Field(default_factory=list)
 

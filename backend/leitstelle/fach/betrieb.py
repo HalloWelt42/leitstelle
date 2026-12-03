@@ -60,6 +60,14 @@ LADEFEHLER_BIS_ABBRUCH = 3                  # so oft darf das Laden für einen A
 ABRISSE_BIS_STOERUNG = 3                    # so viele abgerissene Anfragen in Folge, bis ein Dienst als gestört gilt
 
 
+class Zurueckgestellt(DienstFehler):
+    """Die Ladeprüfung der Leitstelle hält eine zugelassene Ladung zurück (LS-38): kein Fehler des Dienstes, für Apps aber
+    dasselbe Wort wie dort (modell_passt_nicht)."""
+
+    def __init__(self, meldung: str) -> None:
+        super().__init__("modell_passt_nicht", meldung, wiederholbar=True)
+
+
 def _schlafdauer(s: float) -> str:
     """Wie lange ein Rechner schlief, für die Meldung beim Aufwachen."""
     return f"{komma(s / 3600)} h" if s >= 3600 else f"{max(1, round(s / 60))} min"
@@ -258,8 +266,11 @@ class Betrieb:
                                                  "hintergrund_grund", "hintergrund_seit_s", "hintergrund_lage_grund", "vorrang_zuletzt_s", "andere_arbeit_ende_s",
                                                  "akku_prozent", "akku_gemessen", "akku_gesperrt",
                                                  "grafik_grenze_gemessen_gb", "grafik_gemeinsam", "messung", "entladungen")} if alt else {}
-        self.verbund.knoten[k.kennung] = Knoten(kennung=k.kennung, name=k.name, zone=k.zone, speicher_gb=k.speicher_gb, system_gb=k.system_gb,
-                                                 hintergrund_fenster=fenster, budget_fest_gb=k.budget_fest_gb, bevorzugt_fuer=set(k.bevorzugt_fuer), **laufend)
+        # gemessen bleibt gemessen, bis die nächste ruhige Messung es neu bestimmt; sonst der Eintrag
+        system = alt.system_gb if alt is not None and alt.messung is not None else k.system_gb
+        self.verbund.knoten[k.kennung] = Knoten(kennung=k.kennung, name=k.name, zone=k.zone, speicher_gb=k.speicher_gb, system_gb=system,
+                                                 hintergrund_fenster=fenster, budget_fest_gb=k.budget_fest_gb, bevorzugt_fuer=set(k.bevorzugt_fuer),
+                                                 maschinenraum=k.agent_fingerabdruck is not None, **laufend)
         v = self.agenten.verbindung(k.kennung)
         if v and v.messwerte:
             self.messwerte_uebernehmen(v)
@@ -570,7 +581,8 @@ class Betrieb:
 
     def messwerte_uebernehmen(self, v: AgentVerbindung) -> None:
         """Gemessener Speicher ersetzt die Schätzung: was die bekannten Modelle nicht wirklich belegen, belegt das System.
-        Verplant wird für die Modelle trotzdem ihr Bedarf; so bleibt Platz für Dienste, die noch wachsen."""
+        Verplant wird für die Modelle trotzdem ihr Bedarf; so bleibt Platz für Dienste, die noch wachsen. Das System
+        bestimmt nur eine ruhige Messung (nichts lädt oder wird entladen, LS-38); die echte Sicht nimmt jede Messung."""
         k = self.verbund.knoten.get(v.knoten)
         if k is None or v.messwerte is None:
             return
@@ -579,7 +591,8 @@ class Betrieb:
         k.speicher_gb = round(mw.speicher_gesamt_gb, 2)
         k.messung = Speichermessung(zeit_s=v.messzeit_s if v.messzeit_s is not None else self.uhr.jetzt(), gesamt_gb=mw.speicher_gesamt_gb,
                                     belegt_gb=mw.speicher_belegt_gb, grafik_belegt_gb=mw.grafik_belegt_gb, druck=mw.speicherdruck)
-        k.system_gb = speicherlage.system_gb(self.verbund, v.knoten, k.messung)
+        if speicherlage.ruhig(self.verbund, v.knoten, k.messung):
+            k.system_gb = speicherlage.system_gb(self.verbund, v.knoten, k.messung)
         speicherlage.entladungen_aufraeumen(k)
         if (neu := self.messung_neu.get(v.knoten)) is not None:
             neu.set()
@@ -1458,16 +1471,17 @@ class Betrieb:
 
     async def _start_abwarten(self, modell: str, knoten: str | None, frist_entladen_s: float) -> None:
         """Erst frei, dann laden (LS-38): was für dieses Laden weicht, muss den Speicher wirklich hergegeben haben (höchstens
-        die Ladefrist lang, LS-37), und wo der Maschinenraum misst, muss eine Messung danach den Platz zeigen. Darauf wartet
-        die Ladung höchstens so lange, wie eine Messung gilt; fehlt der Platz dann noch, scheitert sie wie eine abgelehnte
-        (Pause, Aufträge warten neu)."""
+        die Ladefrist lang, LS-37, für alles Entladen zusammen), und wo der Maschinenraum misst, muss eine Messung danach den
+        Platz zeigen. Darauf wartet die Ladung höchstens so lange, wie eine Messung gilt; fehlt der Platz dann noch, scheitert
+        sie wie eine abgelehnte (Pause, Aufträge warten neu), zurückgestellt von der Leitstelle selbst."""
         schleife = asyncio.get_running_loop()
         gilt = self.verbund.regelwerk.messung_gilt_s
+        entladen_bis = schleife.time() + frist_entladen_s
         ende: float | None = None
         try:
             while True:
-                if laufend := self.entladungen.get(knoten or ""):
-                    await asyncio.wait(set(laufend), timeout=frist_entladen_s)
+                if (laufend := self.entladungen.get(knoten or "")) and (rest_entladen := entladen_bis - schleife.time()) > 0:
+                    await asyncio.wait(set(laufend), timeout=rest_entladen)
                 self._zeit_setzen()
                 p = speicherlage.start_pruefen(self.verbund, modell)
                 if p.darf:
@@ -1475,7 +1489,7 @@ class Betrieb:
                 ende = ende if ende is not None else schleife.time() + gilt
                 rest = ende - schleife.time()
                 if not p.warten or rest <= 0:
-                    raise DienstFehler("modell_passt_nicht", p.grund if not p.warten else f"{p.grund}, länger als {gilt:.0f} s", wiederholbar=True)
+                    raise Zurueckgestellt(p.grund if not p.warten else f"{p.grund}, länger als {gilt:.0f} s")
                 if self.ladewarten.get(modell) != p.grund:
                     self.ladewarten[modell] = p.grund
                     self.geaendert()
@@ -1498,7 +1512,9 @@ class Betrieb:
         m.ladesperre_bis_s = jetzt + pause
         m.ladesperre_grund = f.meldung[:300] if f.grund == "modell_passt_nicht" and f.meldung.startswith(m.name) else \
             "zu wenig Speicher" if f.grund == "modell_passt_nicht" else f.meldung[:160]
-        self.melden(f"{d.name} hat das Laden von {m.name} abgelehnt ({m.ladesperre_grund}); neuer Versuch frühestens in {pause:.0f} s")
+        wer = "Die Ladeprüfung der Leitstelle" if isinstance(f, Zurueckgestellt) else d.name
+        tat = "zurückgestellt" if isinstance(f, Zurueckgestellt) else "abgelehnt"
+        self.melden(f"{wer} hat das Laden von {m.name} {tat} ({m.ladesperre_grund}); neuer Versuch frühestens in {pause:.0f} s")
         for a in self.verbund.auftraege.values():
             if a.modell == modell and a.zustand == Auftragszustand.ZUGETEILT:
                 lauf = self.laeufe.get(a.kennung)
@@ -1507,7 +1523,7 @@ class Betrieb:
                 if lauf:
                     lauf.ladefehler += 1
                     if lauf.ladefehler >= LADEFEHLER_BIS_ABBRUCH:
-                        lauf.beenden_mit(f.grund, f"{d.name} hat das Laden von {m.name} {lauf.ladefehler}-mal abgelehnt: {f.meldung}")
+                        lauf.beenden_mit(f.grund, f"{wer} hat das Laden von {m.name} {lauf.ladefehler}-mal {tat}: {f.meldung}")
 
     def modell_entladen(self, modell: str) -> None:
         m = self.verbund.modelle[modell]
@@ -1537,12 +1553,21 @@ class Betrieb:
         self.geaendert()
 
     async def _entladen(self, modell: str, instanzen: list[str], entladung: Entladung) -> None:
+        """Entladen höchstens die Ladefrist lang (LS-37, LS-38): ein Entladen ohne Antwort hielte sonst jede Ladung auf dem
+        Rechner für immer zurück. Danach gilt es als gescheitert; den wahren Stand zeigen Abgleich und Messung."""
+        m = self.verbund.modelle[modell]
+        knoten, frist = self.verbund.dienste[m.dienst].knoten, self.ladefrist_s(modell)
+        start = self.uhr.jetzt()
         try:
-            await self._instanzen_entladen(modell, instanzen)
+            await asyncio.wait_for(self._instanzen_entladen(modell, instanzen), timeout=frist)
+        except TimeoutError:
+            if modell in self.verbund.modelle:
+                self._bewegung(modell, Richtung.ENTLADEN, start, Ausgang.GESCHEITERT, f"Entladen dauerte länger als {frist:.0f} s")
+            self.melden(f"Entladen von {m.name} dauerte länger als {frist:.0f} s, ohne Antwort; der nächste Abgleich und die "
+                        "nächste Messung zeigen den wahren Stand")
         finally:
             entladung.ende_s = self.uhr.jetzt()       # bestätigt oder gescheitert (dann zeigt der Abgleich den Stand)
-            k = self.verbund.knoten.get(self.verbund.dienste[self.verbund.modelle[modell].dienst].knoten or "")
-            if k is not None:
+            if (k := self.verbund.knoten.get(knoten or "")) is not None:
                 speicherlage.entladungen_aufraeumen(k)
             self.geaendert()
 

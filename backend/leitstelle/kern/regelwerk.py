@@ -180,15 +180,20 @@ class Regelwerk(BaseModel):
     budget_reserve_gb: Annotated[float, Regelwert(
         "Reserve", "So viel Speicher eines Rechners bleibt für System und Programme; der Rest ist das Budget der Modelle (außer bei festem "
         "Budget des Rechners).", E.GB, R.SPEICHER, 0, 512, 0.5)] = 18.0
+    grafik_reserve_anteil: Annotated[float, Regelwert(
+        "Grafikreserve", "Dieser Anteil der Grafikgrenze eines Rechners (empfohlene Arbeitsmenge der Grafik) bleibt frei; das Budget der "
+        "Modelle ist höchstens die Grafikgrenze minus dieser Reserve. Sie fängt auf, was beim Rechnen über die Modelldateien hinaus "
+        "wächst (Kontext, Zwischenwerte), und das wächst mit dem, was geladen ist. Acht Prozent sind auf dem großen Mac (96 GB) "
+        "7,7 GB, auf dem kleinen (25 GB) 2,0 GB; dort gilt dann die Untergrenze (LS-38).", E.ANTEIL, R.SPEICHER, 0, 0.5, 0.01)] = 0.08
     grafik_reserve_gb: Annotated[float, Regelwert(
-        "Grafikreserve", "So viel bleibt unter der Grafikgrenze eines Rechners (empfohlene Arbeitsmenge der Grafik) frei; das Budget der "
-        "Modelle ist höchstens die Grafikgrenze minus diese Reserve. Sie fängt den Kontext auf, der beim Rechnen über die Modelldatei hinaus "
-        "wächst, und den Grafikspeicher von System und Programmen; acht GB sind auf dem großen Mac acht Prozent der Grenze (LS-38).",
-        E.GB, R.SPEICHER, 0, 64, 0.5)] = 8.0
+        "Grafikreserve mindestens", "So viel bleibt unter der Grafikgrenze mindestens frei, auch wenn der Anteil weniger ergäbe: "
+        "für den Grafikspeicher von System und Programmen, der nicht mit den Modellen wächst, und den Kontext eines einzelnen "
+        "großen Sprachmodells. Vier GB lassen auf dem kleinen Mac 21 GB Budget, knapp unter dem festen Budget, mit dem er "
+        "ohne Absturz lief (LS-38).", E.GB, R.SPEICHER, 0, 64, 0.5)] = 4.0
     grafik_anteil_ohne_messung: Annotated[float, Regelwert(
         "Grafikgrenze ohne Messung", "Meldet der Maschinenraum eines Rechners keine Grafikgrenze (keiner verbunden, ältere Fassung, kein "
-        "Mac), gilt dieser Anteil des Speichers als Grafikgrenze. Zwei Drittel ist die kleinste Grenze, die das System auf Macs "
-        "empfiehlt (drei Viertel erst bei viel Speicher), und damit vorsichtig.", E.ANTEIL, R.SPEICHER, 0.3, 1, 0.01)] = 0.66
+        "Mac), gilt dieser Anteil des Speichers als Grafikgrenze. Zwei Drittel liegen unter allen gemessenen Grenzen (drei Viertel "
+        "auf dem großen Mac, 78 Prozent auf dem kleinen) und sind damit vorsichtig.", E.ANTEIL, R.SPEICHER, 0.3, 1, 0.01)] = 0.66
     speicher_rest_gb: Annotated[float, Regelwert(
         "Echt frei nach dem Laden", "So viel Speicher muss laut Messung des Maschinenraums nach einer Ladung noch wirklich frei sein; "
         "darunter beginnt das System zu komprimieren und auszulagern. Gilt neben dem Budget, die strengere Sicht entscheidet.",
