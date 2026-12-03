@@ -286,6 +286,7 @@ Anwendung: sie nennt das gewünschte als `model` (bei externen zusätzlich mit E
 | bild_beschreiben | `bild_url` oder `bild` (data-URL), `frage` | `text` |
 | bild_erzeugen | `prompt`, `breite`, `hoehe`, `anzahl`, `seed`, `stil` | `bilder` (Liste von `datei_url`) |
 | bild_erkennen | Dienst `bild-erkennen` unter `/v1/dienste/bild-erkennen/erkennen`: `bild` (multipart), `sprachen` (etwa de-DE, en-US), `gesichter` (ja oder nein) | `breite`, `hoehe`, `texte` (Text, Rahmen in Anteilen von oben links, Sicherheit), `gesichter` (Rahmen, Sicherheit), `ms` |
+| handschrift_erkennen | Dienst `handschrift-erkennen` unter `/v1/dienste/handschrift-erkennen/erkennen`: JSON mit `striche` (je Strich `id` und `punkte` als [x, y, t, f, azimut, hoehe]) oder `inkml`, `bereiche` (Text oder Formel), `erkenner` (system, bildmodell, beide), `bildmodell`, `sprachen`, `vorrang` | `text`, `zeilen` (Text, Rahmen, Striche, `woerter` mit Rahmen, Strichen, `zuverlaessigkeit`, `lesarten`), `formeln` (LaTeX), `erkenner`, `hinweise`, `ms`; Beschreibung im Repo Handschrift, `docs/SCHNITTSTELLE.md` |
 | bild_freistellen | `bild_url` | `datei_url` |
 | musik | `prompt`, `dauer_s`, `parameter` | `datei_url` |
 | werkzeug | `name`, `argumente` | `ergebnis` (frei) |
