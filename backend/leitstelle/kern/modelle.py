@@ -10,7 +10,9 @@ from __future__ import annotations
 from pydantic import BaseModel, Field
 
 from .fenster import Bedarf, Frei, Gesendet, Nutzung, Tokenbuchung, aufraeumen, frei_in_s, im_fenster, nutzung, zahl
+from . import speicherlage
 from .regelwerk import Regelwerk
+from .speicherlage import Entladung, Speicherlage, Speichermessung
 from .werte import (
     IM_SPEICHER,
     OFFENE_ZUSTAENDE,
@@ -152,6 +154,13 @@ class Knoten(BaseModel):
     akku_gesperrt: bool = False               # unter der Grenze: keine neuen Aufträge, bis der Akku wieder über "wieder Arbeit ab" ist
     hintergrund_seit_s: float | None = None
     hintergrund_lage_grund: str = ""         # Regel "Hintergrund bei Lage" je Rechner: nicht leer heißt angehalten, mit Grund
+    # Ladeprüfung (LS-38, kern/speicherlage.py): Grafikgrenze laut Maschinenraum (bleibt nach dem Trennen, sie gehört zum
+    # Gerät); ob der Rechner Speicher und Grafik teilt (None: unbekannt, noch kein Maschinenraum gemeldet); die letzte
+    # Messung (fehlt ohne Verbindung) und was die Leitstelle gerade entlädt
+    grafik_grenze_gemessen_gb: float | None = None
+    grafik_gemeinsam: bool | None = None
+    messung: Speichermessung | None = None
+    entladungen: list[Entladung] = Field(default_factory=list)
 
     @property
     def schlaeft(self) -> bool:
@@ -162,12 +171,6 @@ class Knoten(BaseModel):
         if self.schlaeft:
             return Knotenzustand.SCHLAEFT
         return Knotenzustand.ERREICHBAR if self.erreichbar else Knotenzustand.NICHT_ERREICHBAR
-
-    def budget_gb(self, reserve_gb: float) -> float:
-        """Speicher, den Modelle zusammen höchstens belegen dürfen."""
-        if self.budget_fest_gb is not None:
-            return max(0.0, min(self.budget_fest_gb, self.speicher_gb - self.system_gb))
-        return max(0.0, self.speicher_gb - max(reserve_gb, self.system_gb))
 
 
 ART_MASCHINENRAUM = "agent"          # Adapterart der Dienste, die ein Maschinenraum startet und anhält
@@ -410,9 +413,16 @@ class Verbund(BaseModel):
         """Was die bekannten Modelle gerade wirklich belegen; Grundlage, um den Rest dem System zuzurechnen."""
         return sum(m.belegt_gb for m in self.modelle_auf(knoten) if m.im_speicher)
 
+    def budget_gb(self, knoten: str) -> float:
+        """Speicher, den Modelle auf dem Rechner zusammen höchstens belegen dürfen (kern/speicherlage.py)."""
+        return speicherlage.budget(self.knoten[knoten], self.regelwerk).gb
+
+    def speicherlage(self, knoten: str, ausser: str | None = None) -> Speicherlage:
+        return speicherlage.lage(self, knoten, ausser)
+
     def frei_gb(self, knoten: str) -> float:
-        k = self.knoten[knoten]
-        return k.budget_gb(self.regelwerk.budget_reserve_gb) - self.geladen_gb(knoten)
+        """Was für eine neue Ladung frei ist: die strengere aus Budget und Messung (LS-38)."""
+        return speicherlage.lage(self, knoten).frei_gb
 
     def belegt_anteil(self, knoten: str) -> float:
         k = self.knoten[knoten]
@@ -726,6 +736,18 @@ class Verbund(BaseModel):
     def verlangt(auftrag: Auftrag, familie: str) -> bool:
         """Hat die Anwendung dieses Modell selbst genannt (als `model` oder als Alternative)?"""
         return familie == auftrag.festes_modell or familie in auftrag.alternativen
+
+    def ladung_abgewiesen(self, modell: str, grund: str) -> None:
+        """Die Ladeprüfung hat eine Ladung abgewiesen (LS-38): Aufträge, die schon auf das Modell zugeteilt sind, warten
+        wieder auf Speicher, mit dem Grund; der Zuteiler plant sie neu (und die Regeln machen Platz, wo es geht)."""
+        m = self.modelle[modell]
+        knoten = self.dienste[m.dienst].knoten
+        for a in self.auftraege.values():
+            if a.modell == modell and a.zustand == Auftragszustand.ZUGETEILT:
+                a.zustand = Auftragszustand.WARTET_SPEICHER
+                a.dienst = a.modell = a.knoten = None
+                a.wartet_auf_familie, a.wartet_auf_knoten, a.begruendung = m.familie, knoten, grund
+        self.melden(f"Laden von {m.name} abgewiesen: {grund}")
 
     def melden(self, text: str) -> None:
         self.ereignisse.append(f"{self.zeit_s:08.1f} {text}")

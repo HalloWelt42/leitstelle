@@ -16,6 +16,7 @@ from pydantic import BaseModel, Field
 from .fenster import Bedarf
 from .messungen import Messwerk
 from .modelle import Auftrag, Modell, Verbund
+from .speicherlage import zu_gross
 from .speicherplaner import planen
 from .werte import Auftragszustand, Betriebsmodus, Hintergrundstufe, Modellzustand, Prioritaet, Zone
 from .text import komma, schlaf_satz
@@ -144,8 +145,8 @@ def kandidaten(verbund: Verbund, auftrag: Auftrag, familie: str, mit_extern: boo
         if auftrag.feste_instanz and m.kennung != auftrag.feste_instanz:
             continue                          # Folgeaufruf: nur die Instanz, die das Ergebnis hat
         d = verbund.dienste[m.dienst]
-        if auftrag.faehigkeit not in d.faehigkeiten or not d.nutzbar or m.sperre or m.fehlt:
-            continue
+        if auftrag.faehigkeit not in d.faehigkeiten or not d.nutzbar or m.sperre or m.fehlt or zu_gross(verbund, m):
+            continue                          # zu groß für seinen Rechner: wird dort nie geladen (LS-38)
         if d.extern and not mit_extern and not verbund.verlangt(auftrag, familie):
             continue
         if not zone_erlaubt(verbund, auftrag, m):
@@ -204,6 +205,8 @@ def ablehnungsgrund(verbund: Verbund, auftrag: Auftrag, wahl: list[str]) -> Wart
         m = next(x for x in in_zone if x.fehlt)
         return absage("modell_nicht_vorhanden", f"{m.name}: Modell fehlt ({m.fehlt}); es ist wieder nutzbar, sobald es in der "
                                                 "Modellablage liegt")
+    if all(m.sperre or m.fehlt or zu_gross(verbund, m) for m in in_zone):
+        return absage("modell_passt_nicht", next(w for m in in_zone if (w := zu_gross(verbund, m))))
     return absage("dienst_nicht_erreichbar", "der Dienst mit diesem Modell ist gerade nicht erreichbar")
 
 

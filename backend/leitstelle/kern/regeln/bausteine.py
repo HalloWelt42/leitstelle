@@ -436,7 +436,7 @@ def platz_ohne_entladen(k: Kontext, reserve_anteil: float = 0.05) -> bool:
         if (d.extern or d.knoten is None or not d.nutzbar or not erlaubte_zone(k.verbund, a, d.knoten) or not m.ladbar(k.verbund.zeit_s)
                 or not k.verbund.nimmt_arbeit(d.knoten) or hintergrund_gebremst(k.verbund, a, m)):
             continue
-        budget = k.verbund.knoten[d.knoten].budget_gb(k.r.budget_reserve_gb)
+        budget = k.verbund.budget_gb(d.knoten)
         plan = planen(k.verbund, d.knoten, m.gb + budget * reserve_anteil, k.messwerk, familie=fam)
         if plan.passt and not plan.entladen:
             k.knoten_ziel, k.dienst_ziel, k.modell_ziel = d.knoten, d.kennung, m.kennung

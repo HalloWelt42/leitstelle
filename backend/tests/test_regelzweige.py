@@ -110,6 +110,7 @@ def test_s16b_leerlauf_raeumen_lohnt_nicht_wenn_platz_gleich_frei_wird():
     v = w.verbund
     v.knoten["mac-32"].budget_fest_gb = 4.0            # kein Ausweichen
     v.knoten["mac-128"].speicher_gb = 150.0            # Budget 118, 11 GB frei: GLM (11,8) passt erst, wenn Gemma (16,2) weicht
+    v.knoten["mac-128"].grafik_grenze_gemessen_gb = 150.0   # die Grafikgrenze bindet hier nicht
     lade(w, "gemma@128")
     w.messwerk.merke_laufzeit("zusage", "text", 20.0)
     w.auftrag("zusage", F.TEXT, laufzeit_s=20)

@@ -30,7 +30,8 @@ def probe() -> ProzessBericht:
 
 
 class ScheinAgent:
-    def __init__(self, url: str, schluessel: str, dienste: list[ProzessBericht] | None = None) -> None:
+    def __init__(self, url: str, schluessel: str, dienste: list[ProzessBericht] | None = None, anmeldung: KnotenAnmeldung | None = None,
+                 messwerte: Messwerte | None = None) -> None:
         self.kanal = url.replace("http", "ws", 1) + "/agent/kanal"
         self.schluessel = schluessel
         self.dienste = Dienstliste(dienste=dienste if dienste is not None else [probe()])
@@ -39,6 +40,9 @@ class ScheinAgent:
         self._angemeldet = asyncio.Event()
         self._offen: dict[str, asyncio.Future[None]] = {}
         self.befehle: list[Befehl] = []
+        self.anmeldung = anmeldung or KnotenAnmeldung(name="Mac Studio", betriebssystem="macOS 15.6", architektur="arm64", speicher_gb=64.0,
+                                                      agent_version="schein", messwege=["speicher"])
+        self.messwerte = messwerte or Messwerte(speicher_gesamt_gb=64.0, speicher_belegt_gb=20.0)
 
     async def _senden(self, art: str, nutzlast: BaseModel) -> str:
         u = Umschlag(art=art, von="schein-agent", an="leitstelle", nutzlast=nutzlast.model_dump(mode="json"))
@@ -48,11 +52,10 @@ class ScheinAgent:
     async def verbinden(self) -> None:
         self._angemeldet.clear()
         self._ws = await websockets.connect(self.kanal, additional_headers={"Authorization": f"Bearer {self.schluessel}"})
-        await self._senden("knoten.anmelden", KnotenAnmeldung(name="Mac Studio", betriebssystem="macOS 15.6", architektur="arm64",
-                                                              speicher_gb=64.0, agent_version="schein", messwege=["speicher"]))
+        await self._senden("knoten.anmelden", self.anmeldung)
         self._empfang = asyncio.create_task(self._empfangen())
         await asyncio.wait_for(self._angemeldet.wait(), 10)
-        await self._senden("knoten.messwerte", Messwerte(speicher_gesamt_gb=64.0, speicher_belegt_gb=20.0))
+        await self._senden("knoten.messwerte", self.messwerte)
         await self._senden("knoten.dienste", self.dienste)
 
     async def fremde_melden(self, fremde: Fremdzugriffe) -> None:

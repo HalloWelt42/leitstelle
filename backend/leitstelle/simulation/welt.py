@@ -7,6 +7,7 @@ from dataclasses import dataclass, field
 from ..kern.leitstelle import Leitstelle
 from ..kern.messungen import Messwerk
 from ..kern.modelle import Auftrag, Verbund
+from ..kern.speicherlage import ladung_pruefen
 from ..kern.regeln.auswerter import Regelgraph
 from ..kern.werte import Auftragsart, Auftragszustand, Dienstzustand, Faehigkeit, Hintergrundstufe, Massnahmenzustand, Modellzustand, Prioritaet
 
@@ -43,6 +44,7 @@ class Welt:
     meldungen: list[tuple[float, str]] = field(default_factory=list)
     beendet: list[tuple[float, str, int]] = field(default_factory=list)   # (Zeit, Knoten, pid): Arbeiter des Läufers beenden lassen
     laufnummer: int = 0
+    abgewiesen: list[tuple[float, str, str]] = field(default_factory=list)   # (Zeit, Modell, Grund): von der Ladeprüfung abgewiesen
     modellwahl: dict[str, Modellwahl] = field(default_factory=dict)   # Anwendung -> ihre Wahl; die Leitstelle sieht sie nur im Auftrag
 
     @classmethod
@@ -84,6 +86,10 @@ class Welt:
             m.zustand = Modellzustand.GELADEN
             return
         if m.zustand == Modellzustand.FREI:
+            if not (p := ladung_pruefen(self.verbund, modell)).passt:
+                self.verbund.ladung_abgewiesen(modell, p.grund)   # dieselbe Ladeprüfung wie im Betrieb (LS-38)
+                self.abgewiesen.append((self.verbund.zeit_s, modell, p.grund))
+                return
             m.zustand = Modellzustand.LAEDT
             m.geladen_seit_s = self.verbund.zeit_s
             self.ladevorgaenge[modell] = (self.verbund.zeit_s, self.wahrheit.lade(m.familie, d.knoten or "", m.gb))

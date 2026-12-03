@@ -11,6 +11,7 @@ Dasselbe tut im Test die Schein-Welt (`simulation/welt.py`); beide erfüllen `ke
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import logging
 from collections import deque
 from collections.abc import Callable, Coroutine
@@ -24,6 +25,9 @@ from ..kern.fenster import Bedarf, Frei
 from ..kern.leitstelle import Leitstelle
 from ..kern.messungen import Messwerk
 from ..kern.zuteiler import platz
+from ..kern import speicherlage
+from ..kern.speicherlage import Entladung, Speichermessung
+from ..kern.speicherplaner import planen
 from ..kern.modelle import (Anwendung, Appslast, Appteillast, Auftrag, Containerlast, Dienst, Dockerlast, Knoten, Massnahme, Modell, Prozesslast,
                             Verbund)
 from ..kern.rechnerlast import arbeitet_ohne_auftrag, befund, datei, laeuferarbeit, last_uebernehmen, ohne_auftrag
@@ -169,6 +173,8 @@ class Betrieb:
         self.ladeversuche: dict[str, int] = {}
         self.ladeaufgaben: dict[str, asyncio.Task] = {}
         self.entladungen: dict[str, set[asyncio.Task]] = {}   # je Knoten laufendes Entladen; Laden dort wartet darauf
+        self.messung_neu: dict[str, asyncio.Event] = {}       # je Knoten: eine neue Messung kam (Ladungen warten darauf, LS-38)
+        self.ladewarten: dict[str, str] = {}                  # je Modell: worauf seine zugelassene Ladung vor dem Start wartet
         self.massnahmen: deque[Massnahme] = deque(maxlen=40)
         self.meldungen: deque[tuple[float, str]] = deque(maxlen=60)
         self.umgehungsbuch = Umgehungsbuch(konfig.fremde_nachlauf_s)   # je Rechner: gemeldete Zugriffe am Leitstand vorbei
@@ -250,7 +256,8 @@ class Betrieb:
         fenster = (k.hintergrund_von, k.hintergrund_bis) if k.hintergrund_von is not None and k.hintergrund_bis is not None else None
         laufend = {f: getattr(alt, f) for f in ("erreichbar", "schlaeft_seit_s", "last", "laeufer_umgehungen", "hintergrund_stufe",
                                                  "hintergrund_grund", "hintergrund_seit_s", "hintergrund_lage_grund", "vorrang_zuletzt_s", "andere_arbeit_ende_s",
-                                                 "akku_prozent", "akku_gemessen", "akku_gesperrt")} if alt else {}
+                                                 "akku_prozent", "akku_gemessen", "akku_gesperrt",
+                                                 "grafik_grenze_gemessen_gb", "grafik_gemeinsam", "messung", "entladungen")} if alt else {}
         self.verbund.knoten[k.kennung] = Knoten(kennung=k.kennung, name=k.name, zone=k.zone, speicher_gb=k.speicher_gb, system_gb=k.system_gb,
                                                  hintergrund_fenster=fenster, budget_fest_gb=k.budget_fest_gb, bevorzugt_fuer=set(k.bevorzugt_fuer), **laufend)
         v = self.agenten.verbindung(k.kennung)
@@ -327,11 +334,24 @@ class Betrieb:
         self.melden(f"Maschinenraum auf {k.name} verbunden ({v.anmeldung.betriebssystem}, Fassung {v.anmeldung.agent_version})")
         self.bus.senden(umschlag("knoten.angemeldet", {"knoten": k.kennung, "name": k.name, **v.anmeldung.model_dump(mode="json")}))
         kn = self.verbund.knoten.get(v.knoten)
+        if kn is not None:
+            self._grafik_uebernehmen(kn, v)
         if kn is not None and kn.schlaeft_seit_s is not None:
             self._wecken(kn, f"{kn.name} ist aufgewacht nach {_schlafdauer(self.uhr.jetzt() - kn.schlaeft_seit_s)}")
         elif kn is not None:
             self._wieder_da(kn)
         self.geaendert()
+
+    def _grafik_uebernehmen(self, k: Knoten, v: AgentVerbindung) -> None:
+        """Grafikgrenze aus der Anmeldung (LS-38). Ohne gemessene Grenze teilt ein Mac mit Apple-Chip Speicher und Grafik
+        trotzdem (älterer Maschinenraum: dann gilt der vorsichtige Anteil), andere Rechner nicht."""
+        a = v.anmeldung
+        if a.grafik_arbeitsmenge_gb is not None:
+            k.grafik_grenze_gemessen_gb, k.grafik_gemeinsam = round(a.grafik_arbeitsmenge_gb, 2), True
+        else:
+            k.grafik_gemeinsam = a.betriebssystem.startswith(("Darwin", "macOS")) and a.architektur == "arm64"
+        b = speicherlage.budget(k, self.verbund.regelwerk)
+        self.melden(f"Budget auf {k.name}: {komma(b.gb)} GB ({b.text})")
 
     def _wieder_da(self, k: Knoten) -> None:
         """Der Rechner meldet sich wieder an, ohne dass ein Schlaf vermerkt war: die Prüfabstände seiner Dienste, die
@@ -358,6 +378,8 @@ class Betrieb:
         self.bus.senden(umschlag("knoten.getrennt", {"knoten": knoten, "name": e.name}))
         self.umgehungsbuch.vergessen(knoten)
         k.last, k.laeufer_umgehungen = None, []          # ohne Maschinenraum keine Aussage; die Regel gibt einen gebremsten Hintergrund frei
+        k.messung = None                                 # die echte Sicht fehlt; es gilt das Budget (die Grafikgrenze bleibt, sie gehört zum Gerät)
+        speicherlage.entladungen_aufraeumen(k)
         self.ohne_auftrag_gemeldet.pop(knoten, None)
         dienst = self.agentdienst(knoten)
         if dienst:
@@ -552,8 +574,15 @@ class Betrieb:
         k = self.verbund.knoten.get(v.knoten)
         if k is None or v.messwerte is None:
             return
-        k.speicher_gb = round(v.messwerte.speicher_gesamt_gb, 2)
-        k.system_gb = round(max(0.0, v.messwerte.speicher_belegt_gb - self.verbund.belegt_bekannt_gb(v.knoten)), 2)
+        self._zeit_setzen()
+        mw = v.messwerte
+        k.speicher_gb = round(mw.speicher_gesamt_gb, 2)
+        k.messung = Speichermessung(zeit_s=v.messzeit_s if v.messzeit_s is not None else self.uhr.jetzt(), gesamt_gb=mw.speicher_gesamt_gb,
+                                    belegt_gb=mw.speicher_belegt_gb, grafik_belegt_gb=mw.grafik_belegt_gb, druck=mw.speicherdruck)
+        k.system_gb = speicherlage.system_gb(self.verbund, v.knoten, k.messung)
+        speicherlage.entladungen_aufraeumen(k)
+        if (neu := self.messung_neu.get(v.knoten)) is not None:
+            neu.set()
         akku = v.messwerte.akku
         if (gesperrt := self.verbund.akku_melden(v.knoten, akku.prozent if akku else None)) is not None:
             self._akku_melden(v.knoten, gesperrt)
@@ -871,6 +900,8 @@ class Betrieb:
             p = platz(self.verbund, a)
             reihe = f"Platz {p[0]} von {p[1]} in der Reihe" if p else ""
             return "; ".join(t for t in (a.begruendung, reihe) if t), a.voraussichtlich_s
+        if (warten := self.ladewarten.get(m.kennung)) is not None:
+            return warten, None
         seit = max(0.0, self.uhr.jetzt() - m.geladen_seit_s)
         ort = self.verbund.knoten[d.knoten].name if d.knoten in self.verbund.knoten else d.name
         dauer = self.messwerk.ladezeit(m.familie, d.knoten or "", m.gb)
@@ -1290,6 +1321,7 @@ class Betrieb:
             if m.fehlt:
                 raise Ablehnung("modell_nicht_vorhanden", f"{m.name}: Modell fehlt ({m.fehlt}); es startet, sobald es in der Modellablage liegt.")
             self._zeit_setzen()
+            self._platz_von_hand(modell)
             self.modell_laden(modell)
         else:
             if m.zustand == Modellzustand.RECHNET or self.verbund.belegung(modell):
@@ -1297,6 +1329,25 @@ class Betrieb:
             self.modell_entladen(modell)
         await self.ablage.pruefung.anhaengen(PruefEintrag(zeit_s=self.uhr.jetzt(), wer=wer, was=f"Modell von Hand {'geladen' if laden else 'entladen'}", gegenstand=m.name))
         self.geaendert()
+
+    def _platz_von_hand(self, modell: str) -> None:
+        """Laden von Hand geht durch dieselbe Prüfung wie jeder Weg (LS-38). Passt es nicht, weichen erst ungenutzte Modelle
+        (Bedarfsfrist, nie mit Auftrag oder geschützt); reicht auch das nicht, lehnt die Leitstelle mit Grund ab."""
+        m = self.verbund.modelle[modell]
+        if m.zustand != Modellzustand.FREI:
+            return
+        p = speicherlage.ladung_pruefen(self.verbund, modell)
+        if p.passt:
+            return
+        knoten = self.verbund.dienste[m.dienst].knoten
+        if p.nie or knoten is None:
+            raise Ablehnung("modell_passt_nicht", p.grund)
+        plan = planen(self.verbund, knoten, m.gb, self.messwerk, familie=m.familie, anforderung=True)
+        if not plan.passt or not plan.entladen:
+            raise Ablehnung("modell_passt_nicht", f"{p.grund}. Ungenutztes, das weichen dürfte, reicht nicht")
+        for weg in plan.entladen:
+            self.modell_entladen(weg)
+        self.melden(f"Für {m.name} entladen: {', '.join(self.verbund.modelle[k].name for k in plan.entladen)}")
 
     async def speicher_freigeben(self, knoten: str, vorschau: bool, wer: str) -> list[Freigabe]:
         """Was auf dem Rechner jetzt entladen werden darf und warum der Rest bleibt. Ohne Vorschau wird entladen."""
@@ -1333,6 +1384,12 @@ class Betrieb:
             return
         if m.zustand != Modellzustand.FREI or modell in self.ladeaufgaben:
             return
+        self._zeit_setzen()
+        if not (p := speicherlage.ladung_pruefen(self.verbund, modell)).passt:
+            self.verbund.ladung_abgewiesen(modell, p.grund)    # jeder Weg lädt nur hier: Aufträge, Regeln, Vorwärmen, von Hand (LS-38)
+            self._bewegung(modell, Richtung.LADEN, self.uhr.jetzt(), Ausgang.ABGELEHNT, "Ladeprüfung der Leitstelle: " + p.grund)
+            self.geaendert()
+            return
         m.zustand = Modellzustand.LAEDT
         m.geladen_seit_s = self.verbund.zeit_s
         self.ladeaufgaben[modell] = asyncio.create_task(self._laden(modell), name=f"laden-{modell[:8]}")
@@ -1357,11 +1414,10 @@ class Betrieb:
     async def _laden(self, modell: str) -> None:
         m = self.verbund.modelle[modell]
         d = self.verbund.dienste[m.dienst]
-        if laufend := self.entladungen.get(d.knoten or ""):
-            # Erst frei, dann laden: was für dieses Laden weicht, muss den Speicher wirklich hergegeben haben
-            await asyncio.gather(*laufend, return_exceptions=True)
         start = self.uhr.jetzt()
         try:
+            await self._start_abwarten(modell, d.knoten)
+            start = self.uhr.jetzt()
             ort = self.ort(modell)
             adapter = self.adapter[d.kennung]
             instanz = await (adapter.instanz_laden(*ort.weitere) if ort.weitere else adapter.laden(ort.schluessel))
@@ -1387,6 +1443,33 @@ class Betrieb:
             self.ladeaufgaben.pop(modell, None)
             self.anstossen()
 
+    async def _start_abwarten(self, modell: str, knoten: str | None) -> None:
+        """Erst frei, dann laden (LS-38): was für dieses Laden weicht, muss den Speicher wirklich hergegeben haben, und wo
+        der Maschinenraum misst, muss eine Messung danach den Platz zeigen. Wartet höchstens so lange, wie eine Messung
+        gilt; fehlt der Platz dann noch, scheitert die Ladung wie eine abgelehnte (Pause, Aufträge warten neu)."""
+        frist = self.verbund.regelwerk.messung_gilt_s
+        ende = asyncio.get_running_loop().time() + frist
+        try:
+            while True:
+                if laufend := self.entladungen.get(knoten or ""):
+                    await asyncio.gather(*laufend, return_exceptions=True)
+                self._zeit_setzen()
+                p = speicherlage.start_pruefen(self.verbund, modell)
+                if p.darf:
+                    return
+                rest = ende - asyncio.get_running_loop().time()
+                if not p.warten or rest <= 0:
+                    raise DienstFehler("modell_passt_nicht", p.grund if not p.warten else f"{p.grund}, länger als {frist:.0f} s", wiederholbar=True)
+                if self.ladewarten.get(modell) != p.grund:
+                    self.ladewarten[modell] = p.grund
+                    self.geaendert()
+                neu = self.messung_neu.setdefault(knoten or "", asyncio.Event())
+                neu.clear()
+                with contextlib.suppress(TimeoutError):
+                    await asyncio.wait_for(neu.wait(), timeout=min(rest, 1.0))
+        finally:
+            self.ladewarten.pop(modell, None)
+
     def _laden_gescheitert(self, modell: str, f: DienstFehler) -> None:
         m = self.verbund.modelle[modell]
         d = self.verbund.dienste[m.dienst]
@@ -1397,7 +1480,8 @@ class Betrieb:
         m.zustand = Modellzustand.FREI
         m.geladen_seit_s = None
         m.ladesperre_bis_s = jetzt + pause
-        m.ladesperre_grund = "zu wenig Speicher" if f.grund == "modell_passt_nicht" else f.meldung[:160]
+        m.ladesperre_grund = f.meldung[:300] if f.grund == "modell_passt_nicht" and f.meldung.startswith(m.name) else \
+            "zu wenig Speicher" if f.grund == "modell_passt_nicht" else f.meldung[:160]
         self.melden(f"{d.name} hat das Laden von {m.name} abgelehnt ({m.ladesperre_grund}); neuer Versuch frühestens in {pause:.0f} s")
         for a in self.verbund.auftraege.values():
             if a.modell == modell and a.zustand == Auftragszustand.ZUGETEILT:
@@ -1418,21 +1502,35 @@ class Betrieb:
         if d.extern or not self.steuerbar.get(d.kennung, False):
             return
         instanzen = list(self.ort(modell).instanzen)
+        k = self.verbund.knoten.get(d.knoten or "")
+        entladung = Entladung(modell=modell, name=m.name, gb=m.speicherbedarf_gb, beginn_s=self.uhr.jetzt(), geladen_seit_s=m.geladen_seit_s)
+        if k is not None:
+            k.entladungen.append(entladung)
         m.zustand = Modellzustand.FREI
         m.geladen_seit_s = None
         if modell in self.orte:
             self.orte[modell].instanzen = []
         if d.knoten:
             laufend = self.entladungen.setdefault(d.knoten, set())
-            t = self._nebenbei(self._entladen(modell, instanzen))
+            t = self._nebenbei(self._entladen(modell, instanzen, entladung))
             laufend.add(t)
             t.add_done_callback(laufend.discard)
         else:
-            self._nebenbei(self._entladen(modell, instanzen))
+            self._nebenbei(self._entladen(modell, instanzen, entladung))
         self.bus.senden(umschlag("signal.modell", {"modell": m.name, "zustand": "entladen", "knoten": d.knoten}))
         self.geaendert()
 
-    async def _entladen(self, modell: str, instanzen: list[str]) -> None:
+    async def _entladen(self, modell: str, instanzen: list[str], entladung: Entladung) -> None:
+        try:
+            await self._instanzen_entladen(modell, instanzen)
+        finally:
+            entladung.ende_s = self.uhr.jetzt()       # bestätigt oder gescheitert (dann zeigt der Abgleich den Stand)
+            k = self.verbund.knoten.get(self.verbund.dienste[self.verbund.modelle[modell].dienst].knoten or "")
+            if k is not None:
+                speicherlage.entladungen_aufraeumen(k)
+            self.geaendert()
+
+    async def _instanzen_entladen(self, modell: str, instanzen: list[str]) -> None:
         m = self.verbund.modelle[modell]
         for i in instanzen:
             start = self.uhr.jetzt()

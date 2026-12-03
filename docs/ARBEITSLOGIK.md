@@ -88,6 +88,15 @@ ungültig, mit Wahrscheinlichkeit je Möglichkeit. Die Werte sind nicht geeicht;
 - **Hintergrund bei Lage und Rechnerlast**: wird es auf einem Mac eng oder braucht ihn der Mensch, wartet Hintergrund
   dort; andere Macs rechnen weiter.
 - **Prüffenster** (Abnahme im Betrieb): nur die Anwendung der Abnahme bekommt neue Arbeit, Sprachausgabe läuft weiter.
+- **Was auf einen Rechner passt** (LS-38): Modelle belegen zusammen höchstens das Budget, das Kleinere aus "Speicher minus
+  Reserve" (oder festem Budget) und "Grafikgrenze minus Grafikreserve" (8 GB). Die Grafikgrenze misst der Maschinenraum
+  (empfohlene Arbeitsmenge der Grafik, am großen Mac 96 GiB); ohne Messung gilt ein vorsichtiger Anteil des Speichers
+  (66 %), außer ein Mensch hat ein festes Budget gesetzt. Daneben zählt die echte Lage aus der letzten Messung (belegter
+  Speicher und Grafikspeicher aller Programme, Speicherdruck): die strengere Sicht gilt. Jede Ladung geht durch diese
+  Prüfung, gleich auf welchem Weg (Auftrag, Dienstweg, Regel, Vorwärmen, von Hand). Passt sie nicht, weichen erst
+  ungenutzte Modelle (nach der Bedarfsfrist, nie eines mit Auftrag), sonst wartet der Auftrag mit Grund: welches Modell,
+  wie viel fehlt, was belegt. Geladen wird erst, wenn das Entladen bestätigt ist und eine Messung danach den Platz zeigt.
+  Ein Modell, das größer ist als das Budget allein, lädt die Leitstelle dort nie (`modell_passt_nicht`).
 
 ## 7. Entladen
 

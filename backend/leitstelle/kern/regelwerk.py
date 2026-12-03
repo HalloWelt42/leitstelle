@@ -180,6 +180,23 @@ class Regelwerk(BaseModel):
     budget_reserve_gb: Annotated[float, Regelwert(
         "Reserve", "So viel Speicher eines Rechners bleibt für System und Programme; der Rest ist das Budget der Modelle (außer bei festem "
         "Budget des Rechners).", E.GB, R.SPEICHER, 0, 512, 0.5)] = 18.0
+    grafik_reserve_gb: Annotated[float, Regelwert(
+        "Grafikreserve", "So viel bleibt unter der Grafikgrenze eines Rechners (empfohlene Arbeitsmenge der Grafik) frei; das Budget der "
+        "Modelle ist höchstens die Grafikgrenze minus diese Reserve. Sie fängt den Kontext auf, der beim Rechnen über die Modelldatei hinaus "
+        "wächst, und den Grafikspeicher von System und Programmen; acht GB sind auf dem großen Mac acht Prozent der Grenze (LS-38).",
+        E.GB, R.SPEICHER, 0, 64, 0.5)] = 8.0
+    grafik_anteil_ohne_messung: Annotated[float, Regelwert(
+        "Grafikgrenze ohne Messung", "Meldet der Maschinenraum eines Rechners keine Grafikgrenze (keiner verbunden, ältere Fassung, kein "
+        "Mac), gilt dieser Anteil des Speichers als Grafikgrenze. Zwei Drittel ist die kleinste Grenze, die das System auf Macs "
+        "empfiehlt (drei Viertel erst bei viel Speicher), und damit vorsichtig.", E.ANTEIL, R.SPEICHER, 0.3, 1, 0.01)] = 0.66
+    speicher_rest_gb: Annotated[float, Regelwert(
+        "Echt frei nach dem Laden", "So viel Speicher muss laut Messung des Maschinenraums nach einer Ladung noch wirklich frei sein; "
+        "darunter beginnt das System zu komprimieren und auszulagern. Gilt neben dem Budget, die strengere Sicht entscheidet.",
+        E.GB, R.SPEICHER, 0, 64, 0.5)] = 4.0
+    messung_gilt_s: Annotated[float, Regelwert(
+        "Messung gilt", "So lange zählt die letzte Messung des Maschinenraums (echt freier Speicher, belegter Grafikspeicher, "
+        "Speicherdruck) für die Ladeprüfung. Ist sie älter, wartet eine Ladung auf die nächste; nach einem Entladen immer auf eine "
+        "spätere, damit nur wirklich freigegebener Speicher zählt.", E.SEKUNDEN, R.SPEICHER, 5, 300, 5)] = 20.0
     bedarfsfrist_s: Annotated[float, Regelwert(
         "Bedarfsfrist", "Wartet ein Auftrag auf Platz, darf ein Modell weichen, das so lange keinen Auftrag hatte.",
         E.SEKUNDEN, R.SPEICHER, 0, 86400, 10)] = 60.0

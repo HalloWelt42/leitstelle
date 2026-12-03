@@ -11,7 +11,7 @@ from enum import Enum
 
 from pydantic import BaseModel, Field
 
-from ..kern.werte import Eignung, Faehigkeit, Laeuferrolle
+from ..kern.werte import Eignung, Faehigkeit, Laeuferrolle, Speicherdruck
 
 class KnotenAnmeldung(BaseModel):
     """`knoten.anmelden`: wer der Agent ist und was er messen kann."""
@@ -24,6 +24,9 @@ class KnotenAnmeldung(BaseModel):
     messwege: list[str] = Field(default_factory=list)
     durchleitung_port: int | None = None    # Port, über den die Leitstelle Anfragen an die Dienste durchreicht
     durchleitung_tls: bool = False          # die Durchleitung spricht TLS (Zertifikat der Hausstelle, HELF-166)
+    # Empfohlene Arbeitsmenge der Grafik in GiB (Metal recommendedMaxWorkingSetSize, LS-38): mehr sollen alle Modelle
+    # zusammen nicht in den Grafikspeicher legen. None: nicht messbar (kein Metal) oder ältere Fassung
+    grafik_arbeitsmenge_gb: float | None = None
 
 
 class Akku(BaseModel):
@@ -52,6 +55,8 @@ class Messwerte(BaseModel):
     temperatur_c: float | None = None
     leistung_w: float | None = None
     akku: Akku | None = None                      # nur Rechner mit Akku
+    grafik_belegt_gb: float | None = None         # vom Grafiktreiber belegter Speicher aller Programme (LS-38); None: nicht messbar
+    speicherdruck: Speicherdruck | None = None    # None: nicht messbar
 
 
 class Prozesszustand(str, Enum):

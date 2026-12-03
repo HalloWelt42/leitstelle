@@ -5,7 +5,7 @@
   import { tun } from '../lib/meldung.svelte';
   import type { Faehigkeit as FaehigkeitArt, KnotenDaten, KnotenSicht, Lagebild, Zone } from '../lib/typen.gen';
   import { weg } from '../lib/weg.svelte';
-  import { DIENSTZUSTAND, FAEHIGKEIT, KNOTENZUSTAND, knotenzustand } from '../lib/wort';
+  import { DIENSTZUSTAND, FAEHIGKEIT, GRENZE, KNOTENZUSTAND, knotenzustand } from '../lib/wort';
   import AgentFeld from '../teile/AgentFeld.svelte';
   import Akkuwert from '../teile/Akkuwert.svelte';
   import Faehigkeit from '../teile/Faehigkeit.svelte';
@@ -126,7 +126,7 @@
           <header class="kk-kopf"><h2>{k.name}</h2><ZoneMarke wert={k.zone} />
             <span class="zustand {zustand.klasse}"><i class="fa-solid {zustand.symbol}"></i>{zustand.wort}{#if k.schlaeft_seit_s != null}&nbsp;seit {uhrzeit(k.schlaeft_seit_s)}{/if}</span></header>
           <div class="kk-meta"><span class="zahl" title="Adresse im Netz">{k.adresse}</span><span>{gb(k.speicher_gb)} Speicher</span>
-            <span title="So viel dürfen Modelle zusammen belegen">Budget {gb(k.budget_gb)}{k.budget_fest_gb ? ' (fest)' : ''}</span>
+            <span title="So viel dürfen Modelle zusammen belegen: {k.speicherlage.budget.text}">Budget {gb(k.budget_gb)}{GRENZE[k.speicherlage.budget.quelle]}</span>
             {#if k.hintergrund_von != null && k.hintergrund_bis != null}<span title="In diesem Fenster ist der Rechner für Hintergrundarbeit bevorzugt"><i class="fa-solid fa-moon"></i> {k.hintergrund_von} bis {k.hintergrund_bis} Uhr</span>{/if}</div>
 
           {#if bearbeiten === k.kennung && entwurf}
@@ -135,7 +135,7 @@
               <label class="feld-l"><span>Adresse <small>Rechnername oder IP, für die Zuordnung der Dienste</small></span><input class="eingabe" bind:value={entwurf.adresse} /></label>
               <label class="feld-l"><span>Speicher in GB <small>gilt, solange kein Maschinenraum misst</small></span><input class="eingabe" type="number" min="1" bind:value={entwurf.speicher_gb} /></label>
               <label class="feld-l"><span>System in GB <small>Schätzung für System und andere Programme, solange kein Maschinenraum misst</small></span><input class="eingabe" type="number" min="0" bind:value={entwurf.system_gb} /></label>
-              <label class="feld-l"><span>Festes Budget in GB <small>leer: Speicher minus Reserve</small></span><input class="eingabe" type="number" min="0" bind:value={entwurf.budget_fest_gb} /></label>
+              <label class="feld-l"><span>Festes Budget in GB <small>leer: Speicher minus Reserve; nie über der gemessenen Grafikgrenze minus Grafikreserve</small></span><input class="eingabe" type="number" min="0" bind:value={entwurf.budget_fest_gb} /></label>
               <label class="feld-l"><span>Zone</span>
                 <select class="eingabe" bind:value={entwurf.zone}><option value="heim">Heimnetz</option><option value="fern">Über VPN</option></select></label>
               <label class="feld-l"><span>Hintergrund ab Stunde <small>leer: kein Zeitfenster</small></span><input class="eingabe" type="number" min="0" max="23" bind:value={entwurf.hintergrund_von} /></label>
@@ -160,6 +160,8 @@
                   <div class="ringe">
                     {#if mw.cpu_prozent != null}<Ring wert={mw.cpu_prozent} name="Prozessor" />{/if}
                     {#if mw.grafik_prozent != null}<Ring wert={mw.grafik_prozent} name="Grafik" />{/if}
+                    {#if mw.grafik_belegt_gb != null && k.speicherlage.budget.grafik_grenze_gb}<Ring wert={anteil(mw.grafik_belegt_gb, k.speicherlage.budget.grafik_grenze_gb) ?? 0} name="Grafikspeicher"
+                          titel="Grafikspeicher aller Programme: {gb(mw.grafik_belegt_gb)} von {gb(k.speicherlage.budget.grafik_grenze_gb)} (Grafikgrenze) belegt" />{/if}
                     <Ring wert={anteil(mw.speicher_belegt_gb, mw.speicher_gesamt_gb) ?? 0} name="Speicher"
                           titel="Speicher: {gb(mw.speicher_belegt_gb)} von {gb(mw.speicher_gesamt_gb)} belegt (gemessen)" />
                     {#if mw.swap_gesamt_gb}<Ring wert={anteil(mw.swap_belegt_gb, mw.swap_gesamt_gb) ?? 0} name="Auslagerung"
@@ -172,7 +174,8 @@
                 <div class="kk-werte">
                   {#if k.agent.messwerte?.akku}<Akkuwert akku={k.agent.messwerte.akku} />{/if}
                   <span title="Modelle im Speicher"><i class="fa-solid fa-brain"></i><b>{gb(k.geladen_gb)}</b> Modelle</span>
-                  <span title="Frei im Budget"><i class="fa-solid fa-memory"></i><b>{gb(Math.max(0, k.frei_gb))}</b> frei</span>
+                  <span title={k.speicherlage.bindet === 'gemessen' ? 'Frei für eine neue Ladung laut Messung (strenger als das Budget)' : 'Frei im Budget'}><i class="fa-solid fa-memory"></i><b>{gb(Math.max(0, k.frei_gb))}</b> frei{k.speicherlage.bindet === 'gemessen' ? ' (gemessen)' : ''}</span>
+                  {#if k.speicherlage.echt?.druck && k.speicherlage.echt.druck !== 'normal'}<span class="warn" title="Das System meldet Speicherdruck: die Leitstelle lädt nichts"><i class="fa-solid fa-triangle-exclamation"></i> Speicherdruck</span>{/if}
                   <span title="Belegt einschließlich System"><i class="fa-solid fa-chart-pie"></i><b>{prozent(k.belegt_anteil)}</b></span>
                   <span title="Aufträge, die gerade auf diesem Rechner rechnen"><i class="fa-solid fa-list-check"></i><b>{rechnend(k.kennung)}</b> {rechnend(k.kennung) === 1 ? 'Auftrag' : 'Aufträge'}</span>
                   {#if k.agent.messwerte?.temperatur_c != null}<span title="Temperatur des Prozessors"><i class="fa-solid fa-temperature-half"></i><b>{komma(k.agent.messwerte.temperatur_c, 0)} °C</b></span>{/if}

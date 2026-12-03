@@ -50,6 +50,13 @@ export type Zone = 'heim' | 'fern' | 'extern';
  */
 export type Knotenzustand = 'erreichbar' | 'nicht_erreichbar' | 'schlaeft';
 /**
+ * Speicherdruck eines Rechners, wie sein Maschinenraum ihn misst (auf dem Mac kern.memorystatus_vm_pressure_level).
+ *
+ * This interface was referenced by `Leitstelle`'s JSON-Schema
+ * via the `definition` "Speicherdruck".
+ */
+export type Speicherdruck = 'normal' | 'warnung' | 'kritisch';
+/**
  * This interface was referenced by `Leitstelle`'s JSON-Schema
  * via the `definition` "Fremdart".
  */
@@ -71,6 +78,13 @@ export type Laeuferrolle = 'haupt' | 'arbeiter' | 'sonstig';
  * via the `definition` "Hintergrundstufe".
  */
 export type Hintergrundstufe = 'frei' | 'gedrosselt' | 'angehalten';
+/**
+ * Woher die Grenze kommt, die das Budget eines Rechners bestimmt (LS-38).
+ *
+ * This interface was referenced by `Leitstelle`'s JSON-Schema
+ * via the `definition` "Grenzquelle".
+ */
+export type Grenzquelle = 'speicher' | 'fest' | 'grafik_gemessen' | 'grafik_anteil' | 'grafik_keine';
 /**
  * This interface was referenced by `Leitstelle`'s JSON-Schema
  * via the `definition` "Dienstzustand".
@@ -259,6 +273,10 @@ export interface Regelwerk {
   max_umleitungen_je_auftrag: number;
   umschichter_takt_s: number;
   budget_reserve_gb: number;
+  grafik_reserve_gb: number;
+  grafik_anteil_ohne_messung: number;
+  speicher_rest_gb: number;
+  messung_gilt_s: number;
   bedarfsfrist_s: number;
   entladen_nach_s: number;
   halten_hoechstens_s: number;
@@ -322,6 +340,7 @@ export interface KnotenSicht {
   agent: AgentSicht;
   fremde: FremdeSicht;
   last: LastSicht;
+  speicherlage: Speicherlage;
 }
 /**
  * Knoten-Agent: Schlüssel vergeben, verbunden, und was er zuletzt gemessen hat.
@@ -358,6 +377,8 @@ export interface Messwerte {
   temperatur_c?: number | null;
   leistung_w?: number | null;
   akku?: Akku | null;
+  grafik_belegt_gb?: number | null;
+  speicherdruck?: Speicherdruck | null;
 }
 /**
  * Akku eines tragbaren Rechners (in `knoten.messwerte`); fehlt bei Rechnern ohne Akku. Fehlende Angaben sind None.
@@ -496,6 +517,49 @@ export interface ContainerSicht {
 }
 /**
  * This interface was referenced by `Leitstelle`'s JSON-Schema
+ * via the `definition` "Speicherlage".
+ */
+export interface Speicherlage {
+  budget: Budget;
+  geladen_gb: number;
+  entladen_offen_gb: number;
+  frei_rechnerisch_gb: number;
+  echt: Echtlage | null;
+  frei_gb: number;
+  bindet: string;
+}
+/**
+ * Was Modelle auf einem Rechner zusammen belegen dürfen, und woher die Grenze kommt.
+ *
+ * This interface was referenced by `Leitstelle`'s JSON-Schema
+ * via the `definition` "Budget".
+ */
+export interface Budget {
+  gb: number;
+  quelle: Grenzquelle;
+  text: string;
+  speicher_gb: number;
+  speicher_quelle: Grenzquelle;
+  grafik_grenze_gb: number | null;
+  grafik_quelle: Grenzquelle;
+  grafik_gb: number | null;
+}
+/**
+ * Die echte Sicht aus einer gültigen Messung.
+ *
+ * This interface was referenced by `Leitstelle`'s JSON-Schema
+ * via the `definition` "Echtlage".
+ */
+export interface Echtlage {
+  alter_s: number;
+  frei_speicher_gb: number;
+  frei_grafik_gb: number | null;
+  nachzutragen_gb: number;
+  gutschrift_gb: number;
+  druck: Speicherdruck | null;
+}
+/**
+ * This interface was referenced by `Leitstelle`'s JSON-Schema
  * via the `definition` "DienstSicht".
  */
 export interface DienstSicht {
@@ -568,6 +632,7 @@ export interface ModellSicht {
   ladesperre_grund: string;
   sperre: string | null;
   fehlt: string | null;
+  zu_gross: string | null;
 }
 /**
  * This interface was referenced by `Leitstelle`'s JSON-Schema

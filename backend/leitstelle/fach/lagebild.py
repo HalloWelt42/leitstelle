@@ -8,6 +8,7 @@ from pydantic import BaseModel
 from .. import version
 from ..kern.fenster import Frei, Nutzung
 from ..kern.modelle import Knoten, Massnahme, Regelwerk, Verbund
+from ..kern.speicherlage import Speicherlage, zu_gross
 from ..kern.rechnerlast import anwendung_des_containers, docker_mittel, fremd_mittel, hintergrund_anwendungen, laeuferarbeit, ohne_auftrag_seit
 from ..protokoll.steckbrief import Steckbrief
 from ..kern.werte import (Auftragsart, Auftragszustand, Automatik, Betriebsmodus, Dienstzustand, Faehigkeit, Hintergrundstufe, Knotenzustand, Laeuferrolle, Lage,
@@ -198,6 +199,7 @@ class KnotenSicht(BaseModel):
     agent: AgentSicht
     fremde: FremdeSicht                # was am Leitstand vorbei auf Modelle dieses Rechners zugreift
     last: LastSicht                    # Last von Läufer und Rechner, Stufe des Hintergrunds
+    speicherlage: Speicherlage         # Budget mit Grafikgrenze und woher die Grenze kommt, gemessene Lage (LS-38)
 
 
 class DienstSicht(BaseModel):
@@ -255,6 +257,7 @@ class ModellSicht(BaseModel):
     ladesperre_grund: str
     sperre: str | None                 # vom Dienst gesperrt (Speicherabbruch im Maschinenraum): der Grund
     fehlt: str | None = None           # das Modell fehlt beim Dienst (Modellprüfung im Maschinenraum): der Grund; für Apps unsichtbar
+    zu_gross: str | None = None        # größer als das Budget seines Rechners: wird dort nie geladen, mit Grund (LS-38)
 
 
 class AuftragSicht(BaseModel):
@@ -360,19 +363,20 @@ def lagebild(b: Betrieb) -> Lagebild:
                            messwege=list(av.anmeldung.messwege) if av else [], messzeit_s=av.messzeit_s if av else None,
                            messwerte=av.messwerte if av else None)
         knoten.append(KnotenSicht(kennung=k.kennung, name=k.name, adresse=e.adresse, zone=k.zone, speicher_gb=k.speicher_gb, system_gb=k.system_gb,
-                                  budget_gb=round(k.budget_gb(r.budget_reserve_gb), 2), geladen_gb=round(v.geladen_gb(k.kennung), 2),
+                                  budget_gb=round(v.budget_gb(k.kennung), 2), geladen_gb=round(v.geladen_gb(k.kennung), 2),
                                   frei_gb=round(v.frei_gb(k.kennung), 2), belegt_anteil=round(v.belegt_anteil(k.kennung), 3), erreichbar=k.erreichbar,
                                   zustand=k.zustand, schlaeft_seit_s=k.schlaeft_seit_s, budget_fest_gb=k.budget_fest_gb, hintergrund_von=e.hintergrund_von, hintergrund_bis=e.hintergrund_bis,
                                   bevorzugt_fuer=[f for f in Faehigkeit if f in k.bevorzugt_fuer], akku_gesperrt=k.akku_gesperrt, akku_probe=v.akku_probewert(k.kennung), hintergrund_lage=k.hintergrund_lage_grund, agent=agent,
                                   fremde=fremde_sicht(av.fremde if av else Fremdzugriffe(beobachtet=False), b.laeufer_direkt(k.kennung)),
-                                  last=last_sicht(v, k)))
+                                  last=last_sicht(v, k), speicherlage=v.speicherlage(k.kennung)))
     dienste = [dienst_sicht(b, d) for d in b.dienste.values()]
     modelle = [ModellSicht(kennung=m.kennung, name=m.name, aufgabe=m.aufgabe, familie=m.familie, dienst=m.dienst, knoten=v.dienste[m.dienst].knoten if m.dienst in v.dienste else None,
                            faehigkeiten=sorted(m.faehigkeiten, key=lambda f: f.value), gb=m.gb, gb_jetzt=m.gb_jetzt, parameter_mrd=m.parameter_mrd, zustand=m.zustand,
                            geschuetzt=m.geschuetzt, geladen_seit_s=m.geladen_seit_s, letzte_nutzung_s=m.letzte_nutzung_s,
                            auftraege_aktiv=m.auftraege_aktiv, belegt=len(v.belegung(m.kennung)), plaetze=v.plaetze(m), nutzung=v.nutzung(m.dienst, m.familie),
                            gehalten_von=w.titel if (w := v.arbeit_haelt(m.kennung)) else None, steckbrief=b.steckbrief(m), instanzen_hoechstens=m.instanzen_hoechstens, zusatz=m.zusatz,
-                           ladesperre_bis_s=m.ladesperre_bis_s, ladesperre_grund=m.ladesperre_grund, sperre=m.sperre, fehlt=m.fehlt)
+                           ladesperre_bis_s=m.ladesperre_bis_s, ladesperre_grund=m.ladesperre_grund, sperre=m.sperre, fehlt=m.fehlt,
+                           zu_gross=zu_gross(v, m))
                for m in sorted(v.modelle.values(), key=lambda x: (x.dienst, -x.gb))]
     auftraege = []
     for a in sorted(v.auftraege.values(), key=lambda x: x.eingang_s):

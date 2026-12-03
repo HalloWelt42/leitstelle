@@ -37,8 +37,11 @@ async def aufbau(tmp_path, speicher_gb: float = 128.0, regelwerk: Regelwerk | No
         app = erstellen(k)
         async with laufend(app) as url:
             async with httpx.AsyncClient(base_url=url, timeout=30) as c:
+                # ein festes Budget wie früher Speicher minus Reserve: ohne Maschinenraum gälte sonst der vorsichtige Anteil
+                # für die Grafikgrenze (LS-38, eigens in test_grafikgrenze.py)
                 r = await c.post("/api/dienste", json={"adresse": laeufer_url, "plaetze": plaetze,
-                                                         "neuer_knoten": {"name": "Mac Studio", "adresse": "127.0.0.1", "speicher_gb": speicher_gb}})
+                                                         "neuer_knoten": {"name": "Mac Studio", "adresse": "127.0.0.1", "speicher_gb": speicher_gb,
+                                                                          "budget_fest_gb": speicher_gb - 18}})
                 assert r.status_code == 200, r.text
                 r = await c.post("/api/anwendungen", json={"name": "Codehilfe", "prioritaet": 2})
                 assert r.status_code == 200, r.text

@@ -88,6 +88,25 @@ class Modellzustand(str, Enum):
 IM_SPEICHER = frozenset({Modellzustand.LAEDT, Modellzustand.GELADEN, Modellzustand.RECHNET})
 
 
+class Speicherdruck(str, Enum):
+    """Speicherdruck des Systems (auf dem Mac kern.memorystatus_vm_pressure_level), wie die Aktivitätsanzeige ihn zeigt."""
+
+    NORMAL = "normal"
+    WARNUNG = "warnung"               # das System komprimiert und lagert aus
+    KRITISCH = "kritisch"             # das System beendet bald Programme
+
+
+class Grenzquelle(str, Enum):
+    """Woher die Grenze kommt, die das Budget eines Rechners bestimmt (LS-38)."""
+
+    SPEICHER = "speicher"             # Gesamtspeicher minus Reserve (oder was System und Programme belegen)
+    FEST = "fest"                     # festes Budget des Rechners, von Hand gesetzt
+    GRAFIK_GEMESSEN = "grafik_gemessen"   # Grafikgrenze, vom Maschinenraum gemessen, minus Grafikreserve
+    GRAFIK_ANTEIL = "grafik_anteil"   # ohne Messung: vorsichtiger Anteil des Speichers als Grafikgrenze, minus Grafikreserve
+    GRAFIK_KEINE = "grafik_keine"     # keine Grafikgrenze: der Rechner teilt Speicher und Grafik nicht (laut Maschinenraum), oder
+                                      # ohne Messung gilt das feste Budget, das ein Mensch gesetzt hat
+
+
 class Dienstzustand(str, Enum):
     BEREIT = "bereit"
     AUS = "aus"                       # installiert, läuft nicht

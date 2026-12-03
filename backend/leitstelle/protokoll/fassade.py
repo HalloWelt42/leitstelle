@@ -189,8 +189,9 @@ class RechnerAuskunft(BaseModel):
     erreichbar: bool
     schlaeft: bool
     cpu_prozent: float | None
-    frei_gb: float
+    frei_gb: float                      # für eine neue Ladung frei: die strengere aus Budget und Messung (LS-38)
     budget_gb: float
+    budget_grenze: str = ""             # woher das Budget kommt, etwa "Grafikgrenze 96,0 GB gemessen minus Grafikreserve 8,0 GB"
     akku_prozent: int | None
     akku_gesperrt: bool                 # nimmt wegen des Akkus keine neue Arbeit an
     akku_probe: bool = False            # der Ladestand ist ein Probewert einer Abnahme (LS-20)

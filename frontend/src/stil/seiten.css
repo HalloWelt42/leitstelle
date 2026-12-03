@@ -281,6 +281,7 @@
   .seite-knoten .kk-werte span { white-space: nowrap; }
   .seite-knoten .kk-werte i { color: var(--text-3); margin-right: 6px; width: 18px; text-align: center; }
   .seite-knoten .kk-werte b { font-family: var(--schrift-zahl); font-weight: 600; color: var(--text); }
+  .seite-knoten .kk-werte .warn, .seite-knoten .kk-werte .warn i { color: var(--warn); font-weight: 600; }
   .seite-knoten .kk-rolle { display: flex; flex-wrap: wrap; align-items: center; gap: 6px var(--a2); }
 
   /* Dienste mit Zustandspunkt und Wort */

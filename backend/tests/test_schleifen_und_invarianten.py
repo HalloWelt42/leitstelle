@@ -100,7 +100,7 @@ def _zufallslauf(saat: int, dauer_s: int = 3600):
         w.schritt()
         for k in v.knoten.values():
             if k.erreichbar:
-                assert v.geladen_gb(k.kennung) <= k.budget_gb(v.regelwerk.budget_reserve_gb) + 1e-6, f"Budget überschritten auf {k.name} bei {v.zeit_s}"
+                assert v.geladen_gb(k.kennung) <= v.budget_gb(k.kennung) + 1e-6, f"Budget überschritten auf {k.name} bei {v.zeit_s}"
         for mk in geschuetzt_geladen:
             assert v.modelle[mk].zustand != Modellzustand.FREI, f"geschütztes Modell {mk} wurde entladen"
         for a in v.auftraege.values():

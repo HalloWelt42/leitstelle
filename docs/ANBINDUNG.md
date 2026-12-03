@@ -143,7 +143,7 @@ Die Anwendung ändert nur die Adresse ihres Modell-Läufers und bekommt einen Sc
 | 404 | `kein_modell` | Modellname oder eine Alternative unbekannt (auch Platzhalter wie `auto`) | Namen prüfen oder in der Leitstelle einen Zweitnamen eintragen |
 | 429 | `gesperrt` | Anwendung gesperrt (von Hand oder nach Auslaufen) | `Retry-After` beachten, Hinweis zeigen |
 | 503 | `halt` | Hauptregler steht auf Halt | Hinweis zeigen, nach `Retry-After` erneut |
-| 503 | `dienst_nicht_erreichbar`, `modell_passt_nicht` | Dienst weg, oder er hat das Laden dreimal abgelehnt | Hinweis zeigen, später erneut |
+| 503 | `dienst_nicht_erreichbar`, `modell_passt_nicht` | Dienst weg, oder das Laden scheiterte dreimal (Dienst oder Ladeprüfung der Leitstelle), oder das Modell ist größer als das Budget seines Rechners | Hinweis zeigen, später erneut |
 | 503 | `rechner_schlaeft` | der Rechner mit dem Modell schläft; `error.x-leitstelle.rechner` nennt ihn, `Retry-After` 60 s | "wartet, bis MacBook M4 Max 128 GB wach ist" zeigen und ohne Grenze erneut versuchen, bis er wach ist (Abbrechen erlauben) |
 | 502 | `dienst_fehler` | der Dienst hat den Auftrag nicht geschafft; `wiederholbar` im Text | einmal wiederholen, wenn wiederholbar |
 

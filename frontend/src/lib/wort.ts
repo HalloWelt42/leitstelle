@@ -1,9 +1,14 @@
 // Wörter, Symbole und Farben zu den Schlüsseln des Kerns. Gedruckt wird nie ein Schlüssel.
 import type {
-  Auftragszustand, Betriebsmodus, Bildsteckbrief, Dienstzustand, Eignung, Faehigkeit, Fremdart, Fremddeutung, Hintergrundstufe, KnotenSicht,
+  Auftragszustand, Betriebsmodus, Bildsteckbrief, Dienstzustand, Eignung, Faehigkeit, Fremdart, Fremddeutung, Grenzquelle, Hintergrundstufe, KnotenSicht,
   Knotenzustand, Laeuferrolle, Lage, Massnahmenart, Massnahmenzustand, Modellzustand, Probenausgang, Quelle, Steckbrief, Zone,
 } from './typen.gen';
 import { komma, zahl } from './format';
+
+/** Woher das Budget eines Rechners kommt (LS-38): kurz hinter der Zahl, die ganze Rechnung steht im Hinweis. */
+export const GRENZE: Record<Grenzquelle, string> = {
+  speicher: '', fest: ' (fest)', grafik_gemessen: ' (Grafikgrenze)', grafik_anteil: ' (Grafik geschätzt)', grafik_keine: '',
+};
 
 export const FAEHIGKEIT: Record<Faehigkeit, { wort: string; symbol: string; farbe: string; klasse: string }> = {
   text: { wort: 'Text', symbol: 'fa-comment-dots', farbe: 'var(--himmel)', klasse: 'text' },

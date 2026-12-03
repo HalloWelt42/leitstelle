@@ -16,10 +16,13 @@ from .welt import Modellwahl, Welt
 def standard_verbund(regelwerk: Regelwerk | None = None) -> Verbund:
     v = Verbund(regelwerk=regelwerk or Regelwerk())
     v.knoten = {k.kennung: k for k in [
-        Knoten(kennung="mac-128", name="Mac Studio", zone=Zone.HEIM, speicher_gb=128, system_gb=32),
-        Knoten(kennung="mac-32", name="MacBook", zone=Zone.HEIM, speicher_gb=32, system_gb=6, hintergrund_fenster=(23, 7), budget_fest_gb=24),
-        Knoten(kennung="pi-archiv", name="Pi Archiv", zone=Zone.HEIM, speicher_gb=8, system_gb=2),
-        Knoten(kennung="server-fern", name="Server Helsinki", zone=Zone.FERN, speicher_gb=8, system_gb=3),
+        # Grafikgrenzen so, dass sie hier nicht binden (die Szenarien rechnen mit Speicher minus Reserve); wie die Grafikgrenze
+        # des echten großen Mac bindet, spielen die Tests zu LS-38 eigens durch (test_grafikgrenze.py)
+        Knoten(kennung="mac-128", name="Mac Studio", zone=Zone.HEIM, speicher_gb=128, system_gb=32, grafik_gemeinsam=True, grafik_grenze_gemessen_gb=104),
+        Knoten(kennung="mac-32", name="MacBook", zone=Zone.HEIM, speicher_gb=32, system_gb=6, hintergrund_fenster=(23, 7), budget_fest_gb=24,
+               grafik_gemeinsam=True, grafik_grenze_gemessen_gb=32),
+        Knoten(kennung="pi-archiv", name="Pi Archiv", zone=Zone.HEIM, speicher_gb=8, system_gb=2, grafik_gemeinsam=False),
+        Knoten(kennung="server-fern", name="Server Helsinki", zone=Zone.FERN, speicher_gb=8, system_gb=3, grafik_gemeinsam=False),
     ]}
     v.dienste = {d.kennung: d for d in [
         Dienst(kennung="laeufer-128", name="Modell-Läufer Mac Studio", knoten="mac-128", art="openai_kompatibel", faehigkeiten={F.TEXT, F.EINBETTUNG, F.UEBERSETZEN, F.BILD_BESCHREIBEN}),
