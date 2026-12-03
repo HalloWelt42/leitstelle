@@ -259,6 +259,8 @@ export interface Regelwerk {
   max_umleitungen_je_auftrag: number;
   umschichter_takt_s: number;
   budget_reserve_gb: number;
+  modelle_anteil_hoechstens: number;
+  ladefrist_s: number;
   bedarfsfrist_s: number;
   entladen_nach_s: number;
   halten_hoechstens_s: number;

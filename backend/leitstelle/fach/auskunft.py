@@ -52,7 +52,7 @@ def lageauskunft(b: Betrieb, fragt: str | None) -> Lageauskunft:
         rechner_liste.append(RechnerAuskunft(
             name=k.name, erreichbar=k.erreichbar, schlaeft=k.schlaeft,
             cpu_prozent=av.messwerte.cpu_prozent if av and av.messwerte else None,
-            frei_gb=round(v.frei_gb(k.kennung), 2), budget_gb=round(k.budget_gb(r.budget_reserve_gb), 2),
+            frei_gb=round(v.frei_gb(k.kennung), 2), budget_gb=round(k.budget_gb(r.budget_reserve_gb, r.modelle_anteil_hoechstens), 2),
             akku_prozent=k.akku_prozent, akku_gesperrt=k.akku_gesperrt, akku_probe=v.akku_probewert(k.kennung) is not None,
             vorrang=v.vorrang_auf(k.kennung),
             bevorzugt_fuer=[f for f in Faehigkeit if f in k.bevorzugt_fuer], modelle=modelle))

@@ -599,6 +599,10 @@ kein Modell; die Leitstelle wählt keins, `error.x-leitstelle.modelle` nennt die
 `abgebrochen` (409), dazu für Dienste eines Maschinenraums `speicher` (507), `dienst_gesperrt` (423) und
 `modell_nicht_vorhanden` (503).
 
+`ladefrist`: das Laden eines Modells kam innerhalb der Ladefrist (Regelwert, mindestens das Vierfache der gemessenen
+Ladezeit) nicht zurück. Das Modell gilt wieder als frei mit Ladesperre und Grund, zugeteilte Aufträge werden neu
+eingereiht und enden nach mehreren gescheiterten Ladeversuchen mit dem Grund (LS-37).
+
 `speicher`: der Maschinenraum hat den Dienst mitten im Auftrag beendet, weil er über seiner harten Grenze lag oder der
 Rechner knapp wurde (Speicherwache). Der Auftrag endet als Abbruch mit dem Grund, nie als Wiederholung. Der Dienst ist
 danach gesperrt (`ProzessBericht.sperre` mit dem Grund, `grenze_gb` die Grenze): er ist kein Kandidat mehr, neue Aufträge

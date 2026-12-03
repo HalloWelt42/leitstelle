@@ -180,6 +180,14 @@ class Regelwerk(BaseModel):
     budget_reserve_gb: Annotated[float, Regelwert(
         "Reserve", "So viel Speicher eines Rechners bleibt für System und Programme; der Rest ist das Budget der Modelle (außer bei festem "
         "Budget des Rechners).", E.GB, R.SPEICHER, 0, 512, 0.5)] = 18.0
+    modelle_anteil_hoechstens: Annotated[float, Regelwert(
+        "Modelle höchstens", "So viel vom Gesamtspeicher eines Rechners dürfen geladene Modelle zusammen höchstens belegen, auch neben einem "
+        "festen Budget. Auf dem Mac liegen Modelle im Grafikspeicher; über etwa drei Vierteln stürzte der Grafiktreiber ab (LS-38).",
+        E.ANTEIL, R.SPEICHER, 0.1, 1, 0.01)] = 0.7
+    ladefrist_s: Annotated[float, Regelwert(
+        "Ladefrist", "So lange darf das Laden eines Modells höchstens dauern, mindestens aber das Vierfache der gemessenen Ladezeit; "
+        "danach gilt es als gescheitert, das Modell wieder als frei und wartende Aufträge bekommen eine Antwort (LS-37).",
+        E.SEKUNDEN, R.SPEICHER, 30, 7200, 30)] = 600.0
     bedarfsfrist_s: Annotated[float, Regelwert(
         "Bedarfsfrist", "Wartet ein Auftrag auf Platz, darf ein Modell weichen, das so lange keinen Auftrag hatte.",
         E.SEKUNDEN, R.SPEICHER, 0, 86400, 10)] = 60.0

@@ -1354,17 +1354,30 @@ class Betrieb:
         self.orte[kennung] = ModellOrt(schluessel=schluessel, weitere=(self.ort(vorbild).schluessel, stufe))
         self.modell_laden(kennung)
 
+    def ladefrist_s(self, modell: str) -> float:
+        """Längste erlaubte Ladedauer (LS-37): der Regelwert, mindestens das Vierfache der gemessenen Ladezeit."""
+        m = self.verbund.modelle[modell]
+        d = self.verbund.dienste[m.dienst]
+        gemessen = self.messwerk.ladezeit(m.familie, d.knoten or "", m.gb)
+        return max(self.verbund.regelwerk.ladefrist_s, 4 * gemessen.sekunden if gemessen.gemessen else 0.0)
+
     async def _laden(self, modell: str) -> None:
         m = self.verbund.modelle[modell]
         d = self.verbund.dienste[m.dienst]
+        frist = self.ladefrist_s(modell)
         if laufend := self.entladungen.get(d.knoten or ""):
             # Erst frei, dann laden: was für dieses Laden weicht, muss den Speicher wirklich hergegeben haben
-            await asyncio.gather(*laufend, return_exceptions=True)
+            await asyncio.wait(laufend, timeout=frist)
         start = self.uhr.jetzt()
         try:
             ort = self.ort(modell)
             adapter = self.adapter[d.kennung]
-            instanz = await (adapter.instanz_laden(*ort.weitere) if ort.weitere else adapter.laden(ort.schluessel))
+            aufruf = adapter.instanz_laden(*ort.weitere) if ort.weitere else adapter.laden(ort.schluessel)
+            try:
+                instanz = await asyncio.wait_for(aufruf, timeout=frist)
+            except TimeoutError:
+                # Ohne Frist blieb ein Modell für immer auf "laedt" und wartende Aufträge ohne Antwort (LS-37)
+                raise DienstFehler("ladefrist", f"Laden dauerte länger als {frist:.0f} s, ohne Antwort von {d.name}") from None
         except DienstFehler as f:
             self._bewegung(modell, Richtung.LADEN, start, Ausgang.ABGELEHNT, f.meldung)
             self._laden_gescheitert(modell, f)
