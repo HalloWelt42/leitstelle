@@ -15,6 +15,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from ..kern.modelle import Auftrag
+from ..kern.schleifenwaechter import Schleifenbefund, Schleifenwaechter
 from ..kern.werte import Auftragsart, Auftragszustand, Faehigkeit, Modellzustand, Prioritaet
 from ..konfig import Konfig
 from ..ports.dienste import DienstFehler, Durchleitung, Strom
@@ -252,10 +253,14 @@ class Vermittlung:
             v.lauf.abbrecher = lambda: self.betrieb._nebenbei(antwort.schliessen())
             if v.lauf.ende.is_set():
                 raise _Abbruch()
+            waechter = self._waechter_fuer(v)
+            schleife: Schleifenbefund | None = None
             try:
                 async for zeile in antwort.zeilen():
                     if zeile.startswith(b"data: ") and zeile != b"data: [DONE]":
-                        self._stueck_messen(v, zeile[6:], start)
+                        schleife = self._stueck_messen(v, zeile[6:], start, waechter)
+                        if schleife is not None:
+                            break                     # die Schleife geht nicht mehr an die Anwendung
                     yield zeile + b"\n"
             except DienstFehler as f:
                 if not v.lauf.ende.is_set():
@@ -268,6 +273,9 @@ class Vermittlung:
             finally:
                 v.lauf.abbrecher = None
                 self._verbrauch_uebernehmen(v, antwort)
+            if schleife is not None:
+                yield self._schleife_ende(v, schleife)
+                return
             if v.lauf.ende.is_set():
                 raise _Abbruch()
             self._abschliessen(v, Auftragszustand.FERTIG)
@@ -328,21 +336,43 @@ class Vermittlung:
         v.lauf.freigabe.clear()
         b.anstossen()
 
-    def _stueck_messen(self, v: Vorgang, daten: bytes, start: float) -> None:
+    def _waechter_fuer(self, v: Vorgang) -> Schleifenwaechter | None:
+        """Ein Schleifenwächter für diesen Strom, wenn die Anwendung ihn eingeschaltet hat; sonst keiner (Wiederholung kann
+        richtig sein, etwa beim Übersetzen von Daten)."""
+        app = self.betrieb.anwendungen.get(v.auftrag.anwendung)
+        if app is None or not app.schleifenwaechter:
+            return None
+        return Schleifenwaechter(self.konfig.schleifenwaechter, self.betrieb.uhr.jetzt)
+
+    def _stueck_messen(self, v: Vorgang, daten: bytes, start: float, waechter: Schleifenwaechter | None = None) -> Schleifenbefund | None:
+        """Misst ein Stück des Stroms; mit Wächter liefert es einen Befund, sobald die Ausgabe sich im Kreis dreht."""
         try:
             teil = json.loads(daten)
         except ValueError:
-            return
+            return None
+        befund: Schleifenbefund | None = None
         for wahl in teil.get("choices") or []:
             delta = wahl.get("delta") or {}
-            inhalt = (delta.get("content") or "") + (delta.get("reasoning_content") or delta.get("reasoning") or "")
-            if inhalt:
+            antwort, denken = delta.get("content") or "", delta.get("reasoning_content") or delta.get("reasoning") or ""
+            if antwort or denken:
                 if v.messung.erstes_stueck_s is None:
                     v.messung.erstes_stueck_s = self.betrieb.uhr.jetzt() - start
-                v.messung.teilergebnis_zeichen += len(inhalt)
+                v.messung.teilergebnis_zeichen += len(antwort) + len(denken)
+            if waechter is not None and befund is None:
+                befund = (denken and waechter.aufnehmen("denken", denken)) or (antwort and waechter.aufnehmen("antwort", antwort)) or None
         if teil.get("usage"):
             v.messung.token_ein = teil["usage"].get("prompt_tokens")
             v.messung.token_aus = teil["usage"].get("completion_tokens")
+        return befund
+
+    def _schleife_ende(self, v: Vorgang, befund: Schleifenbefund) -> bytes:
+        """Schleife erkannt: Auftrag als Abbruch mit Grund `schleife` abschließen und der Anwendung einen Fehler liefern.
+        Ein Fehler statt eines regulären Endes, damit die Anwendung die geschleifte Runde nicht als Antwort übernimmt,
+        sondern sie verwirft und neu ansetzt; der neue Versuch würfelt neu und kommt meist aus der Schleife heraus."""
+        satz = befund.satz()
+        self.betrieb.melden(f"{v.modellname}: {satz[:160]}")
+        self._abschliessen(v, Auftragszustand.ABGEBROCHEN, "schleife", satz[:500])
+        return self._fehler(True, "schleife", satz)
 
     def _usage(self, v: Vorgang, roh: bytes) -> None:
         try:

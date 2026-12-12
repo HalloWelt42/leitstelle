@@ -87,7 +87,8 @@ class AnwendungAblage:
             kennung=z.kennung, name=z.name, schluessel_fingerabdruck=z.schluessel_fingerabdruck, schluessel_geheim=z.schluessel_geheim,
             prioritaet=Prioritaet(z.prioritaet), faehigkeiten={Faehigkeit(f) for f in z.faehigkeiten}, zonen={Zone(x) for x in z.zonen},
             extern_erlaubt=z.extern_erlaubt, gleichzeitig=z.gleichzeitig,
-            docker_projekte=list(z.docker_projekte or []), bildarchiv=bool(z.bildarchiv), gesperrt=z.gesperrt, sperrgrund=z.sperrgrund, angelegt_s=z.angelegt_s)
+            docker_projekte=list(z.docker_projekte or []), bildarchiv=bool(z.bildarchiv),
+            schleifenwaechter=bool(z.schleifenwaechter), gesperrt=z.gesperrt, sperrgrund=z.sperrgrund, angelegt_s=z.angelegt_s)
 
     async def alle(self) -> list[AnwendungEintrag]:
         async with self.db.sitzung() as s:

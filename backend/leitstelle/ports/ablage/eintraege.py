@@ -66,6 +66,7 @@ class AnwendungEintrag(BaseModel):
     gleichzeitig: int = 4
     docker_projekte: list[str] = Field(default_factory=list)   # ihre Container im Docker-Rechner: Compose-Projekte oder Containernamen
     bildarchiv: bool = False          # ein Bildarchiv: holt erzeugte Bilder anderer Anwendungen ab (Bildablage, PROTOKOLL 6.3)
+    schleifenwaechter: bool = False   # Antwortströme auf Satzschleifen prüfen und abbrechen (kern/schleifenwaechter.py)
     gesperrt: bool = False
     sperrgrund: str = ""
     angelegt_s: float = 0.0

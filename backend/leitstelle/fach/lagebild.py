@@ -293,6 +293,7 @@ class AnwendungSicht(BaseModel):
     gleichzeitig: int
     docker_projekte: list[str]         # ihre Container im Docker-Rechner: Compose-Projekte oder Containernamen
     bildarchiv: bool                   # holt erzeugte Bilder anderer Anwendungen ab (Bildablage)
+    schleifenwaechter: bool            # Antwortströme auf Satzschleifen prüfen und abbrechen
     gesperrt: bool
     sperrgrund: str
     angelegt_s: float
@@ -390,7 +391,8 @@ def lagebild(b: Betrieb) -> Lagebild:
                                       schritte=list(lauf.schritte) if lauf else []))
     anwendungen = [AnwendungSicht(kennung=x.kennung, name=x.name, prioritaet=int(x.prioritaet), faehigkeiten=sorted(x.faehigkeiten, key=lambda f: f.value),
                                   zonen=sorted(x.zonen, key=lambda z: z.value), extern_erlaubt=x.extern_erlaubt, gleichzeitig=x.gleichzeitig,
-                                  docker_projekte=list(x.docker_projekte), bildarchiv=x.bildarchiv, gesperrt=x.gesperrt, sperrgrund=x.sperrgrund, angelegt_s=x.angelegt_s)
+                                  docker_projekte=list(x.docker_projekte), bildarchiv=x.bildarchiv,
+                                  schleifenwaechter=x.schleifenwaechter, gesperrt=x.gesperrt, sperrgrund=x.sperrgrund, angelegt_s=x.angelegt_s)
                    for x in b.anwendungen.values()]
     return Lagebild(version=version(), zeit_s=b.uhr.jetzt(), modus=v.betriebsmodus, hintergrund_erlaubt=v.hintergrund_erlaubt,
                     lage=b.kern.lage, lage_grund=b.kern.lage_grund, automatik=r.automatik, regelwerk=r,

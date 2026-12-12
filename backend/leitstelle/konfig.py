@@ -13,6 +13,7 @@ from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 from .ports.dienste.bilder import BildablaufEinstellung, BildformatAblauf, ComfyAblauf
+from .kern.schleifenwaechter import Schleifenregel
 
 WURZEL = Path(__file__).resolve().parents[2]
 
@@ -50,6 +51,8 @@ class Konfig(BaseSettings):
                                                                   "(von Hand am Dienst ausgelöst); danach ist das Ergebnis unklar und das bisherige bleibt")
     laeufer_befehl_s: float = Field(default=60.0, description="so lange wartet die Leitstelle auf die Antwort des Maschinenraums, wenn er einen "
                                                                "Arbeiter des Läufers beenden soll (er selbst wartet bis zu seiner Anhaltezeit)")
+    schleifenwaechter: Schleifenregel = Field(default_factory=Schleifenregel, description="wann ein Antwortstrom als Schleife gilt und abgebrochen "
+                                              "wird; nur für Anwendungen mit eingeschaltetem Schleifenwächter")
     bildablage_mb: int = Field(default=2048, ge=0, description="so viel Platz bekommen erzeugte Bilder, die auf die Abholung durch ein Bildarchiv "
                                                                  "warten (Anwendung mit dem Recht bildarchiv); darüber fallen die ältesten weg")
     bildablaeufe: dict[str, BildablaufEinstellung] = Field(

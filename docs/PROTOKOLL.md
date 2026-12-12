@@ -597,7 +597,7 @@ kein Modell; die Leitstelle wählt keins, `error.x-leitstelle.modelle` nennt die
 `nicht_anhaltbar`, `nutzer`, `regel_hintergrund`, `lage`, `dringend_vor`, `wartung`, dazu für Bilddienste (6.1)
 `eingabe` (400), `anderes_modell` (409), `nicht_unterstuetzt` (501), `dienst_nicht_bereit` (503) und
 `abgebrochen` (409), dazu für Dienste eines Maschinenraums `speicher` (507), `dienst_gesperrt` (423) und
-`modell_nicht_vorhanden` (503).
+`modell_nicht_vorhanden` (503), für Antwortströme mit Schleifenwächter `schleife`.
 
 `ladefrist`: das Laden eines Modells kam innerhalb der Ladefrist (Regelwert, mindestens das Vierfache der gemessenen
 Ladezeit) nicht zurück. Das Modell gilt wieder als frei mit Ladesperre und Grund, zugeteilte Aufträge werden neu
@@ -615,6 +615,16 @@ ist kein Kandidat und in `/v1/models`, `/v1/dienste`, `/v1/steckbriefe` und der 
 der ihn trotzdem nennt, endet sofort mit dem Grund, ohne Startversuch. Kommt das Modell zurück, meldet der Maschinenraum
 `vorhanden`, und der Dienst ist ohne Eingriff wieder da (LS-34). Die Oberfläche der Leitstelle zeigt ihn weiter, mit
 dem Grund.
+
+`schleife`: das Modell hat im Strom denselben Satzblock (drei aufeinanderfolgende Sätze Fließtext) innerhalb von zehn
+Minuten mindestens dreimal ausgegeben, Block dicht an Block mit höchstens 20 Sätzen Abstand (HELF-496). Die Leitstelle reicht den dritten Block nicht mehr weiter, bricht beim
+Dienst ab und schließt den Strom mit einem Fehlerstück (`error.code` `schleife`, der Satz nennt den Block) und
+`data: [DONE]`; der Auftrag endet als Abbruch mit dem Grund. Ein Fehler statt eines regulären Endes, damit die Anwendung
+die geschleifte Runde verwirft und neu ansetzt; ein neuer Versuch würfelt neu und kommt meist heraus (opencode tut das von
+selbst). Der Wächter prüft nur Ströme von Anwendungen mit dem Recht `schleifenwaechter` (Verwaltung, Anwendungen; Vorgabe
+aus), denn Wiederholung kann richtig sein, etwa beim Übersetzen von Daten. Kurze Sätze und Code zählen nicht mit; Denken
+und Antwort werden getrennt gezählt. Die Schwellen stehen in der Konfiguration unter `schleifenwaechter` (`block_saetze`,
+`wiederholungen`, `fenster_s`, `abstand_saetze`, `satz_zeichen`).
 
 Jede Fehler- oder Ablehnungsnachricht trägt zusätzlich `begruendung` in einem Satz und, wenn
 vorhanden, die Originalmeldung des Dienstes in `meldung`.

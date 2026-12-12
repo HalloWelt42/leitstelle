@@ -823,6 +823,7 @@ export interface AnwendungSicht {
   gleichzeitig: number;
   docker_projekte: string[];
   bildarchiv: boolean;
+  schleifenwaechter: boolean;
   gesperrt: boolean;
   sperrgrund: string;
   angelegt_s: number;
@@ -1194,6 +1195,10 @@ export interface AnwendungDaten {
    * ein Bildarchiv: holt erzeugte Bilder anderer Anwendungen ab (Bildablage, PROTOKOLL 6.3); fehlt die Angabe, bleibt es beim Ändern, wie es war
    */
   bildarchiv?: boolean | null;
+  /**
+   * Antwortströme auf Satzschleifen prüfen und abbrechen; aus für Anwendungen, bei denen Wiederholung richtig ist (Übersetzen von Daten); fehlt die Angabe, bleibt es beim Ändern, wie es war
+   */
+  schleifenwaechter?: boolean | null;
   /**
    * ihre Container im Docker-Rechner eines Rechners: Compose-Projekte oder Containernamen; deren Last zählt nicht, solange sie Hintergrundarbeit hat
    *

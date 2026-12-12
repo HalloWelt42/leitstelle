@@ -59,6 +59,7 @@ class AnwendungTabelle(Basis):
     gleichzeitig: Mapped[int] = mapped_column(Integer, default=4)
     docker_projekte: Mapped[list[str]] = mapped_column(JSON, default=list)
     bildarchiv: Mapped[bool] = mapped_column(Boolean, default=False)
+    schleifenwaechter: Mapped[bool] = mapped_column(Boolean, default=False)
     gesperrt: Mapped[bool] = mapped_column(Boolean, default=False)
     sperrgrund: Mapped[str] = mapped_column(Text, default="")
     angelegt_s: Mapped[float] = mapped_column(Float)

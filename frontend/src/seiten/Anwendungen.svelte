@@ -12,7 +12,7 @@
   let { bild }: { bild: Lagebild } = $props();
 
   const ALLE = Object.keys(FAEHIGKEIT) as F[];
-  const leer = (): AnwendungDaten => ({ name: '', prioritaet: 1, faehigkeiten: ['text', 'einbettung', 'uebersetzen', 'einordnen', 'bild_beschreiben', 'werkzeug'], zonen: ['heim'], extern_erlaubt: false, gleichzeitig: 4, docker_projekte: [], bildarchiv: false });
+  const leer = (): AnwendungDaten => ({ name: '', prioritaet: 1, faehigkeiten: ['text', 'einbettung', 'uebersetzen', 'einordnen', 'bild_beschreiben', 'werkzeug'], zonen: ['heim'], extern_erlaubt: false, gleichzeitig: 4, docker_projekte: [], bildarchiv: false, schleifenwaechter: false });
 
   let entwurf = $state<AnwendungDaten>(leer());
   let neuerSchluessel = $state<{ name: string; schluessel: string } | null>(null);
@@ -39,7 +39,8 @@
     frage = null;
     const fuellung = g ? { name: g.name, prioritaet: g.prioritaet as Prioritaet, faehigkeiten: [...g.faehigkeiten], zonen: g.zonen.filter((z) => z !== 'extern'),
                            extern_erlaubt: g.extern_erlaubt, gleichzeitig: g.gleichzeitig,
-                           docker_projekte: [...g.docker_projekte], bildarchiv: g.bildarchiv } : leer();
+                           docker_projekte: [...g.docker_projekte], bildarchiv: g.bildarchiv,
+                           schleifenwaechter: g.schleifenwaechter } : leer();
     entwurf = fuellung;
     ausgang = JSON.stringify(fuellung);
   });
@@ -166,6 +167,8 @@
           <div class="filter" style="margin: 6px 0 0">
             <button class="chip" class:aktiv={entwurf.bildarchiv} onclick={() => (entwurf.bildarchiv = !entwurf.bildarchiv)}
                     title="Ein Bildarchiv: holt jedes Bild ab, das eine andere Anwendung erzeugt (Bildablage, PROTOKOLL 6.3)"><i class="fa-solid fa-box-archive"></i> Bildarchiv</button>
+            <button class="chip" class:aktiv={entwurf.schleifenwaechter} onclick={() => (entwurf.schleifenwaechter = !entwurf.schleifenwaechter)}
+                    title="Bricht eine Antwort ab, wenn das Modell denselben Satzblock mehrmals hintereinander wiederholt. Aus lassen, wenn Wiederholung richtig ist, etwa beim Übersetzen von Daten"><i class="fa-solid fa-rotate"></i> Schleifenwächter</button>
           </div>
 
           <label class="feld-l" style="margin-top: var(--a4)"><span>Docker-Projekte <small>ihre Container im Docker-Rechner eines Rechners:

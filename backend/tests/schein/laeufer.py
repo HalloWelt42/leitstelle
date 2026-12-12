@@ -45,6 +45,7 @@ class Lage:
     entladezeit_s: float = 0.0       # bis der Speicher wirklich frei ist
     stueck_pause_s: float = 0.01
     stuecke: int = 5
+    texte: list[str] | None = None   # eigene Stücke statt Stück0 bis Stück4 (Schleifenwächter)
     kopf_pause_s: float = 0.0        # /schein/sprechen: Rechenzeit bis zum Antwortkopf
     parallel: int = 4
     anfragen: list[dict] = field(default_factory=list)
@@ -163,7 +164,7 @@ def schein_laeufer(lage: Lage | None = None) -> FastAPI:
         if m is None or not m.instanzen:
             return JSONResponse({"error": {"message": f"Model {koerper.get('model')} is not loaded"}}, status_code=400)
         modell = koerper["model"]
-        stuecke = [f"Stück{i} " for i in range(L().stuecke)]
+        stuecke = list(L().texte) if L().texte is not None else [f"Stück{i} " for i in range(L().stuecke)]
 
         if koerper.get("logprobs"):
             return _mit_wahrscheinlichkeiten(koerper, modell, (L().wahrscheinlichkeiten or _vorgabe)(koerper))
