@@ -29,6 +29,22 @@ def test_einbettung_im_mlx_format_wird_am_namen_erkannt():
     assert OpenAIKompatibel._einfach({"id": "nomic-embed-text"}).einbettung and not OpenAIKompatibel._einfach({"id": "gemma-3-27b"}).einbettung
 
 
+def test_kodierer_im_mlx_format_wird_an_der_bauart_erkannt():
+    """LS-39: `bge-m3-mlx` kommt als `llm` ohne "embed" im Namen (aufgezeichnet am 14.12.2026); die Bauart `xlm-roberta`
+    erzeugt keinen Text, also nur Einbettung, nie ein Übersetzer."""
+    roh = {"type": "llm", "publisher": "mlx-community", "key": "bge-m3-mlx", "display_name": "Bge M3", "architecture": "xlm-roberta",
+           "quantization": {"name": "FP16", "bits_per_weight": 16}, "size_bytes": 1152684032, "params_string": None, "loaded_instances": [],
+           "max_context_length": 8194, "format": "mlx", "capabilities": {"vision": False, "trained_for_tool_use": False}, "description": None}
+    m, = OpenAIKompatibel._nativ(roh)
+    assert m.einbettung and m.faehigkeiten == {F.EINBETTUNG}
+    unbekannt, = OpenAIKompatibel._nativ({**roh, "key": "irgendein-kodierer", "display_name": "Irgendwas", "architecture": "nomic_bert"})
+    assert unbekannt.einbettung, "Bauart mit Unterstrich wie in der Modellkarte"
+    for bauart in ("qwen4_moe", "qwen3_next", "inkling2_loop", "gemma3", ""):
+        gespraech, = OpenAIKompatibel._nativ({**roh, "key": "qwen/qwen4-35b-a3b", "display_name": "Qwen4", "architecture": bauart})
+        assert not gespraech.einbettung and F.UEBERSETZEN in gespraech.faehigkeiten, bauart
+    assert OpenAIKompatibel._einfach({"id": "BAAI/bge-m3"}).einbettung and not OpenAIKompatibel._einfach({"id": "big-model"}).einbettung
+
+
 def test_parameterzahl_lesen():
     assert _milliarden("80B") == 80 and _milliarden("567M") == 0.567 and _milliarden(None) is None and _milliarden("viel") is None
 

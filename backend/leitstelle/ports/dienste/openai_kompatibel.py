@@ -47,18 +47,24 @@ def _milliarden(params: str | None) -> float | None:
     return {"B": zahl, "M": zahl / 1000, "K": zahl / 1_000_000}[t.group(2)]
 
 
-EINBETTUNG_IM_NAMEN = re.compile(r"(?<![a-z])embed")
+EINBETTUNG_IM_NAMEN = re.compile(r"(?<![a-z])(embed|bge)")     # bge: "BAAI General Embedding", nur Einbettung und Neuordnen
+
+# Bauarten, die nur kodieren und keinen Text erzeugen: was so gebaut ist, kann weder antworten noch übersetzen
+NUR_KODIERER = frozenset({"bert", "roberta", "xlm-roberta", "nomic-bert", "jina-bert", "modernbert", "distilbert", "electra",
+                          "deberta", "deberta-v2", "mpnet", "new"})
 
 
-def ist_einbettung(typ: str, *namen: str) -> bool:
-    """Einbettungsmodell nach Art oder Name. Der Läufer meldet Einbettungsmodelle im MLX-Format als `llm` (gesehen an
-    `qwen3-embedding-8b`, 20.10.2026, dazu `trained_for_tool_use`); ohne den Namen stünden sie in jeder Modellwahl für
-    Gespräche. Dieselbe Regel gilt für die einfache OpenAI-Liste und externe Anbieter, die gar keine Art nennen."""
-    return typ.startswith("embedding") or any(EINBETTUNG_IM_NAMEN.search(n.lower()) for n in namen if n)
+def ist_einbettung(typ: str, *namen: str, bauart: str = "") -> bool:
+    """Einbettungsmodell nach Art, Bauart oder Name. Der Läufer meldet Einbettungsmodelle im MLX-Format als `llm`
+    (gesehen an `qwen3-embedding-8b`, 20.10.2026, dazu `trained_for_tool_use`, und an `bge-m3-mlx` mit Bauart
+    `xlm-roberta`, 14.12.2026); ohne Name und Bauart stünden sie in jeder Modellwahl für Gespräche und Übersetzungen.
+    Die Namensregel gilt auch für die einfache OpenAI-Liste und externe Anbieter, die weder Art noch Bauart nennen."""
+    return (typ.startswith("embedding") or bauart.lower().replace("_", "-") in NUR_KODIERER
+            or any(EINBETTUNG_IM_NAMEN.search(n.lower()) for n in namen if n))
 
 
-def _faehigkeiten(typ: str, faehig: dict | None, *namen: str) -> tuple[set[F], bool]:
-    if ist_einbettung(typ, *namen):
+def _faehigkeiten(typ: str, faehig: dict | None, *namen: str, bauart: str = "") -> tuple[set[F], bool]:
+    if ist_einbettung(typ, *namen, bauart=bauart):
         return {F.EINBETTUNG}, True
     f = set(TEXT_FAEHIGKEITEN)
     faehig = faehig or {}
@@ -188,7 +194,8 @@ class OpenAIKompatibel:
         weitere Instanz derselben Familie. Einbettungsmodelle haben je Instanz einen Platz: der Läufer rechnet ihre Anfragen
         nacheinander (gemessen 23.10.2026: zwei gleichzeitige Anfragen an eine Instanz 2,42 Abschnitte/s, eine allein 2,41);
         mehr Durchsatz bringen nur mehr Instanzen (ZUSAMMENSPIEL Z5)."""
-        faehigkeiten, einbettung = _faehigkeiten(str(m.get("type", "llm")), m.get("capabilities"), str(m["key"]), str(m.get("display_name") or ""))
+        faehigkeiten, einbettung = _faehigkeiten(str(m.get("type", "llm")), m.get("capabilities"), str(m["key"]), str(m.get("display_name") or ""),
+                                                bauart=str(m.get("architecture") or ""))
         name = m.get("display_name") or m["key"]
         instanzen = [i for i in m.get("loaded_instances") or [] if i.get("id")]
         instanzen.sort(key=lambda i: (i["id"] != m["key"], i["id"]))      # die Grundinstanz heißt wie der Schlüssel
