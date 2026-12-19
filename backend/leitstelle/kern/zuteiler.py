@@ -154,7 +154,13 @@ def kandidaten(verbund: Verbund, auftrag: Auftrag, familie: str, mit_extern: boo
         if not verbund.nimmt_arbeit(d.knoten):
             if gebremst is not None:
                 k = verbund.knoten[d.knoten]
-                gebremst.append(f"{k.name}: Akku {k.akku_prozent} %, unter {verbund.regelwerk.akku_stopp_prozent:.0f} % keine neue Arbeit")
+                r = verbund.regelwerk
+                # Die Schwelle, ab der es weitergeht, gehört dazu: zwischen beiden Grenzen las sich die Meldung "Akku 38 %,
+                # unter 30 % keine neue Arbeit" wie ein Fehler (ZUS-98).
+                gebremst.append(
+                    f"{k.name}: Akku {k.akku_prozent} %, keine neue Arbeit bis {r.akku_frei_ab_prozent:.0f} % "
+                    f"(gesperrt seit unter {r.akku_stopp_prozent:.0f} %)"
+                )
             continue
         if nur_knoten is not None and d.knoten not in nur_knoten:
             continue                          # Arbeit nur bei Ruhe: dieser Rechner ist gerade nicht ruhig

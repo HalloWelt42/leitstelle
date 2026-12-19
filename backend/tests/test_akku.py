@@ -62,6 +62,21 @@ def test_s76_gesperrter_akku_arbeit_geht_auf_den_anderen_mac():
     assert not kandidaten(v, stimme, "xtts", False, gebremst) and "Akku 20 %" in gebremst[0]
 
 
+def test_wartegrund_nennt_die_schwelle_ab_der_es_weitergeht():
+    """ZUS-98: Zwischen beiden Grenzen hieß es "Akku 38 %, unter 30 % keine neue Arbeit"; das las sich wie ein Fehler.
+    Der Wartegrund nennt jetzt, ab wann der Rechner wieder Arbeit nimmt."""
+    w = welt_mit()
+    v = w.verbund
+    v.akku_melden("mac-32", 20)
+    v.akku_melden("mac-32", 33)
+    gebremst: list[str] = []
+    stimme = w.auftrag("rufzeichen", F.STIMME, laufzeit_s=5)
+    v.modelle["xtts@128"].dienst = "hoerer-32"
+    v.dienste["hoerer-32"].faehigkeiten.add(F.STIMME)
+    assert not kandidaten(v, stimme, "xtts", False, gebremst)
+    assert "Akku 33 %, keine neue Arbeit bis 35 % (gesperrt seit unter 30 %)" in gebremst[0]
+
+
 async def test_akku_meldung_im_betrieb(tmp_path):
     """Der Maschinenraum meldet 25 %: die Leitstelle meldet die Sperre und zeigt sie beim Rechner; bei 40 % wieder frei."""
     async with aufbau(tmp_path) as a:
