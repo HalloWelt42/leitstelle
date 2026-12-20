@@ -43,9 +43,10 @@
   const anwendung = (k: string) => bild.anwendungen.find((a) => a.kennung === k)?.name ?? 'unbekannt';
   const knotenName = (k: string | null) => bild.knoten.find((x) => x.kennung === k)?.name ?? (k ? 'Extern' : '');
   // Titel ohne den Namen der Anwendung davor: der steht klein daneben ("Fundus Schreibdienst: Einbetten Bücher")
-  // Netzbild auf- oder zugeklappt, gemerkt über Besuche hinweg
-  let netzOffen = $state(localStorage.getItem('leitstelle.netzbild') === 'offen');
-  $effect(() => localStorage.setItem('leitstelle.netzbild', netzOffen ? 'offen' : 'zu'));
+  // Netzbild oben auf der Seite, von Anfang an offen (Entwurf 02); Zuklappen wird über Besuche hinweg gemerkt
+  const NETZ_ZU = 'leitstelle.netzbild-zugeklappt';
+  let netzOffen = $state(localStorage.getItem(NETZ_ZU) !== 'ja');
+  const netzGeklappt = () => (netzOffen ? localStorage.removeItem(NETZ_ZU) : localStorage.setItem(NETZ_ZU, 'ja'));
   const ohneApp = (titel: string, app: string) => { const n = anwendung(app); return titel.startsWith(`${n}: `) ? titel.slice(n.length + 2) : titel; };
   // Modellname statt Kennung: das zugeteilte Modell, sonst das gewünschte nach seiner Familie
   const modellName = (a: AuftragSicht) => (a.modell ? bild.modelle.find((m) => m.kennung === a.modell)?.name ?? a.modell
@@ -121,6 +122,13 @@
         <p>Richte den ersten Modell-Läufer ein: Adresse eingeben, die Leitstelle erkennt Modelle und Fähigkeiten selbst.</p>
         <a class="knopf haupt" href={weg.pfad('anschluss')} onclick={(e) => weg.klick(e, 'anschluss')}><i class="fa-solid fa-plus"></i> Anschluss hinzufügen</a></div>
     {:else}
+      <section class="block">
+        <details class="aufklapp netzbild" bind:open={netzOffen} ontoggle={netzGeklappt}>
+          <summary><h2>Netzbild</h2><span class="rechts">wer gerade mit wem arbeitet
+            <span class="netz-legende"><i class="strich laeuft"></i>rechnet <i class="strich wartet"></i>wartet · Farbe = Fähigkeit</span></span></summary>
+          <div class="inhalt">{#if netzOffen}<Netzbild {bild} {kuerzlich} />{/if}</div>
+        </details>
+      </section>
       <section class="block">
         <div class="blockkopf"><h2>Speicher je Rechner</h2>
           <span class="rechts">{#each bild.knoten.filter((k) => !k.erreichbar) as k (k.kennung)}<span>{k.name} {KNOTENZUSTAND[knotenzustand(k)].satz}</span>{/each}
@@ -222,15 +230,6 @@
       </div>
     </div>
 
-    {#if bild.knoten.length}
-      <section class="block">
-        <details class="aufklapp netzbild" bind:open={netzOffen}>
-          <summary><h2>Netzbild</h2><span class="rechts">wer gerade mit wem arbeitet
-            <span class="netz-legende"><i class="strich laeuft"></i>rechnet <i class="strich wartet"></i>wartet · Farbe = Fähigkeit</span></span></summary>
-          <div class="inhalt">{#if netzOffen}<Netzbild {bild} {kuerzlich} />{/if}</div>
-        </details>
-      </section>
-    {/if}
   </div>
 </div>
 
