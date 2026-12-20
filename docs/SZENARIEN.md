@@ -178,6 +178,7 @@ echte App `model` und `alternativen` schickt. Eine App ohne Wahl für die Fähig
 | S29 | Gemma auf beiden Macs, auf dem MacBook wartet GLM auf Platz | genau die ungenutzte Kopie auf dem MacBook weicht, die andere bleibt, Kiste wird dort fertig |
 | S30 | Gemma doppelt, niemand wartet; GLM doppelt, beide Kopien vom Dienst geschützt | "kein Bedarf, Kopie bleibt"; GLM: "beide Kopien in Gebrauch oder geschützt" |
 | S31 | TubeVault hört, dann wartet Kiste auf Speicher (Lage angespannt) | Hintergrund wird angehalten, der TubeVault-Auftrag pausiert; wird die Lage ruhig, läuft er weiter |
+| S31c | Nur ein Hintergrundauftrag wartet auf Speicher (das 80B rechnet für Arbeit mit Vorrang) | der Hintergrund wird nicht angehalten (er hielte sich selbst an und die Regel flatterte bis zur Höchstzahl der Maßnahmen); nach dem Leerlauf des 80B wird geräumt und der Auftrag rechnet (HELF-522) |
 
 ### Automatik und Graphprüfung
 

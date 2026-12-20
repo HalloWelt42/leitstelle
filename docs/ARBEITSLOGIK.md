@@ -86,7 +86,8 @@ ungültig, mit Wahrscheinlichkeit je Möglichkeit. Die Werte sind nicht geeicht;
 - **Akku**: unter "keine Arbeit unter" (30 %) bekommt ein Mac keine neuen Aufträge und lädt keine Modelle, auch am
   Netzteil; frei ab "wieder Arbeit ab" (im Haus 70 %).
 - **Hintergrund bei Lage und Rechnerlast**: wird es auf einem Mac eng oder braucht ihn der Mensch, wartet Hintergrund
-  dort; andere Macs rechnen weiter.
+  dort; andere Macs rechnen weiter. Eng heißt hier: Arbeit mit Vorrang vor Hintergrund wartet auf Speicher. Wartet nur
+  Hintergrund, hält er sich nicht selbst an (HELF-522).
 - **Prüffenster** (Abnahme im Betrieb): nur die Anwendung der Abnahme bekommt neue Arbeit, Sprachausgabe läuft weiter.
 - **Was auf einen Rechner passt** (LS-38): Modelle belegen zusammen höchstens das Budget, das Kleinere aus "Speicher minus
   Reserve" (oder festem Budget) und "Grafikgrenze minus Grafikreserve". Die Grafikreserve ist ein Anteil der Grenze (8 %),

@@ -371,6 +371,26 @@ def test_s31_hintergrund_bei_angespannter_lage_angehalten_und_fortgesetzt():
     assert w.verbund.auftraege[t.kennung].zustand in (Z.ZUGETEILT, Z.LAEUFT)
 
 
+def test_s31c_wartender_hintergrund_haelt_sich_nicht_selbst_an():
+    """HELF-522: Wartet nur ein Hintergrundauftrag auf Speicher, hält die Regel den Hintergrund nicht an. Sonst bremste er sich
+    selbst, die Regel flatterte im Takt zwischen Anhalten und Fortsetzen, verbrauchte die Höchstzahl der Maßnahmen und sperrte
+    das Räumen, das ihm Platz schafft: der Auftrag hing, bis die Fairness-Frist ihn auf Normal hob (im Betrieb: LearningByTooling,
+    20.12.2026)."""
+    w = welt_mit()
+    w.verbund.knoten["mac-32"].budget_fest_gb = 4.0
+    z = w.auftrag("zusage", F.TEXT, laufzeit_s=60)              # hält das 80B im Speicher
+    w.laufen(6)
+    b = w.auftrag("bildschmiede", F.BILD_BESCHREIBEN, laufzeit_s=5)   # Hintergrund, wartet auf Speicher
+    w.laufen(10)
+    assert w.verbund.auftraege[b.kennung].zustand == Z.WARTET_SPEICHER
+    assert not w.verbund.knoten["mac-128"].hintergrund_lage_grund, "nur Hintergrund wartet: nichts anzuhalten"
+    w.laufen(200)
+    assert w.verbund.auftraege[z.kennung].zustand == Z.FERTIG
+    assert w.verbund.auftraege[b.kennung].zustand == Z.FERTIG, "nach dem Leerlauf des 80B geräumt und gerechnet"
+    assert ausgefuehrt(w, A.LEERLAUF_RAEUMEN)
+    assert not [m for m in gesperrt(w) if m.regel == "hintergrund_lage"], "kein Flattern bis zur Höchstzahl"
+
+
 def test_s99_enge_auf_einem_mac_bremst_den_anderen_nie():
     """Nutzer 07.11.2026: "Wenn zwei Rechner rechnen, sollte es nie die Entscheidung geben, den anderen zu unterbrechen;
     Auslastung zählt pro Rechner." Auf dem Mac Studio wartet ein Bild auf Speicher (Hintergrund dort angehalten); ein

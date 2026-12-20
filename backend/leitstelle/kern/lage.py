@@ -8,7 +8,8 @@ from __future__ import annotations
 
 from .modelle import Verbund
 from .text import aufzaehlung
-from .werte import Auftragszustand, Lage
+from .werte import Auftragszustand, Lage, Prioritaet
+from .zuteiler import wirksame_prioritaet
 
 
 def _mit_schlaf(verbund: Verbund, satz: str) -> str:
@@ -52,15 +53,21 @@ def _beurteilen(verbund: Verbund) -> tuple[Lage, str]:
 
 
 def knoten_beurteilen(verbund: Verbund, knoten: str) -> tuple[Lage, str]:
-    """Lage eines einzelnen Rechners (Nutzer 07.11.2026: "Auslastung zählt pro Rechner, weil diese sich nie gegenseitig
-    beeinflussen"): Engpass, wenn er mit offenen Aufträgen nicht erreichbar ist oder zwei Aufträge auf seinen Speicher
-    warten; angespannt bei einem wartenden Auftrag; sonst ruhig. Was auf einem anderen Rechner geschieht, zählt nie."""
+    """Lage eines einzelnen Rechners für die Regel "Hintergrund bei Lage" (Nutzer 07.11.2026: "Auslastung zählt pro Rechner,
+    weil diese sich nie gegenseitig beeinflussen"): Engpass, wenn er mit offenen Aufträgen nicht erreichbar ist oder zwei
+    Aufträge auf seinen Speicher warten; angespannt bei einem wartenden Auftrag; sonst ruhig. Was auf einem anderen Rechner
+    geschieht, zählt nie.
+
+    Es zählen nur wartende Aufträge, denen das Anhalten des Hintergrunds hilft: solche mit wirksamem Rang über Hintergrund
+    (HELF-522). Wartet nur Hintergrund, würde er sich selbst anhalten; die Regel flatterte dann im Takt zwischen Anhalten und
+    Fortsetzen, verbrauchte die Höchstzahl der Maßnahmen und sperrte damit auch das Räumen, das ihm Platz schaffen würde."""
     k = verbund.knoten[knoten]
     if k.schlaeft:
         return Lage.RUHIG, f"{k.name} schläft"
     if not k.erreichbar and any(a.knoten == knoten and a.offen for a in verbund.auftraege.values()):
         return Lage.ENGPASS, f"{k.name} mit offenen Aufträgen nicht erreichbar"
-    warten = [a for a in verbund.auftraege.values() if a.zustand == Auftragszustand.WARTET_SPEICHER and a.wartet_auf_knoten == knoten]
+    warten = [a for a in verbund.auftraege.values() if a.zustand == Auftragszustand.WARTET_SPEICHER and a.wartet_auf_knoten == knoten
+              and wirksame_prioritaet(verbund, a) > int(Prioritaet.HINTERGRUND)]
     if len(warten) >= 2:
         return Lage.ENGPASS, f"{len(warten)} Aufträge warten auf Speicher auf {k.name}"
     if warten:
