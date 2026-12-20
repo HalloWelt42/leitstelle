@@ -77,23 +77,28 @@
     const r = await tun(() => api.dienstZugang(d));
     if (r) aufgedeckt = { ...aufgedeckt, [d]: r.zugang };
   }
+
+  // Modelle je Dienst eingeklappt (HELF-521): die Modelle-Seite führt sie schon einzeln; Anbieter offen, ihre Grenzen zählen
+  let offen = $state<Record<string, boolean>>({});
+  const aufgeklappt = (d: { kennung: string; extern: boolean }) => offen[d.kennung] ?? d.extern;
 </script>
 
 <div class="seiteninhalt seite-dienste">
   <div class="rahmen-kopf">
     <div class="seitenkopf">
-      <h1>Dienste</h1><span class="zahl">{bild.dienste.length}</span>
+      <h1>Dienste</h1>
+      <div class="kennzahlen">
+      <div class="kennzahl"><b>{bild.dienste.length}</b><span>Dienste</span></div>
+      <div class="kennzahl erfolg"><b>{bereit.length}</b><span>bereit</span></div>
+      {#if schlafend.length}<div class="kennzahl"><b>{schlafend.length}</b><span>schläft</span><small>ihr Rechner schläft; keine Prüfung, bis er wach ist</small></div>{/if}
+      {#if bereit.length + schlafend.length < bild.dienste.length}<div class="kennzahl fehler"><b>{bild.dienste.length - bereit.length - schlafend.length}</b><span>nicht erreichbar</span>{#if bild.dienste.some((d) => d.zustand === 'ausfall')}<small>davon {bild.dienste.filter((d) => d.zustand === 'ausfall').length} im Ausfall</small>{/if}</div>{/if}
+      <div class="kennzahl"><b>{bild.dienste.filter((d) => d.steuerbar).length}</b><span>steuerbar</span><small>Leitstelle lädt und entlädt</small></div>
+    </div>
       <div class="aktionen">
         <a class="knopf haupt" href={weg.pfad('anschluss')} onclick={(e) => weg.klick(e, 'anschluss')}><i class="fa-solid fa-plus"></i> Anschluss hinzufügen</a>
       </div>
     </div>
-    <div class="kennzahlen">
-      <div class="kennzahl"><b>{bild.dienste.length}</b><span>Dienste</span></div>
-      <div class="kennzahl erfolg"><b>{bereit.length}</b><span>Bereit</span></div>
-      {#if schlafend.length}<div class="kennzahl"><b>{schlafend.length}</b><span>Schläft</span><small>ihr Rechner schläft; keine Prüfung, bis er wach ist</small></div>{/if}
-      {#if bereit.length + schlafend.length < bild.dienste.length}<div class="kennzahl fehler"><b>{bild.dienste.length - bereit.length - schlafend.length}</b><span>Nicht erreichbar</span>{#if bild.dienste.some((d) => d.zustand === 'ausfall')}<small>davon {bild.dienste.filter((d) => d.zustand === 'ausfall').length} im Ausfall</small>{/if}</div>{/if}
-      <div class="kennzahl"><b>{bild.dienste.filter((d) => d.steuerbar).length}</b><span>Steuerbar</span><small>Leitstelle lädt und entlädt</small></div>
-    </div>
+    
   </div>
 
   <div class="rollfeld tabellen-raum">
@@ -112,7 +117,11 @@
                 {#if d.fehlschlaege && d.naechste_pruefung_s}<div class="klein" title="Nach jedem Fehlschlag verdoppelt sich der Abstand, höchstens ein Tag; ab dem fünften Fehlschlag in Folge heißt es Ausfall">
                   <span class="zahl">{d.fehlschlaege}</span> {d.fehlschlaege === 1 ? 'Fehlschlag' : 'Fehlschläge'}, nächste Prüfung {d.naechste_pruefung_s > jetzt ? `in ${dauer(d.naechste_pruefung_s - jetzt)}` : 'gleich'}
                   <button class="knopf klein ohne" onclick={() => tun(() => api.dienstPruefen(d.kennung), 'Geprüft')} title="Sofort fragen, unabhängig von den Abständen"><i class="fa-solid fa-rotate"></i> Jetzt prüfen</button></div>{/if}</td>
-              <td data-titel={d.art === 'agent' ? 'Programme' : 'Modelle'} class="zahl">{ms.length} <span class="leise">{d.extern ? 'beim Anbieter' : d.art === 'agent' ? `(${ms.filter((m) => m.zustand !== 'frei').length} laufen)` : `(${ms.filter((m) => m.zustand !== 'frei').length} geladen)`}</span></td>
+              <td data-titel={d.art === 'agent' ? 'Programme' : 'Modelle'} class="zahl" style="white-space: nowrap">
+                {#if (d.extern || d.art === 'agent') && ms.length}<button class="knopf ohne klein aufklapper" onclick={() => (offen[d.kennung] = !aufgeklappt(d))} aria-expanded={aufgeklappt(d)}
+                        title={aufgeklappt(d) ? 'Einzeln aufgeführte Modelle einklappen' : 'Modelle einzeln zeigen'}><i class="fa-solid fa-chevron-right pfeil" class:auf={aufgeklappt(d)}></i>{ms.length}</button>
+                {:else}{ms.length}{/if}
+                <span class="leise">{d.extern ? 'beim Anbieter' : d.art === 'agent' ? `(${ms.filter((m) => m.zustand !== 'frei').length} laufen)` : `(${ms.filter((m) => m.zustand !== 'frei').length} geladen)`}</span></td>
               <td data-titel="Plätze" class="zahl" title="Gleichzeitige Aufträge je Modell">{d.plaetze}
                 {#if d.einbettung_instanzen > 1}<div class="klein" title="Bei Andrang lädt die Leitstelle weitere Instanzen je Einbettungsmodell (je Instanz ein Platz) und lässt den Spielraum im Budget frei; bei Ruhe baut sie zurück">
                   Einbettung bis {d.einbettung_instanzen} Instanzen, {d.einbettung_spielraum_gb} GB Spielraum</div>{/if}
@@ -129,9 +138,9 @@
                 <button class="knopf ohne symbol klein gefahr" onclick={() => (loeschen = d.kennung)} title="Dienst aus der Leitstelle entfernen"><i class="fa-solid fa-trash"></i></button>
               </td>
             </tr>
-            {#if d.extern && ms.length}
+            {#if d.extern && ms.length && aufgeklappt(d)}
               <tr class="anbieter-zeile"><td colspan={SPALTEN}><AnbieterModelle dienst={d} modelle={grundmodelle(d.kennung)} {jetzt} /></td></tr>
-            {:else if d.art === 'agent' && ms.length}
+            {:else if d.art === 'agent' && ms.length && aufgeklappt(d)}
               <tr class="anbieter-zeile"><td colspan={SPALTEN}><MaschinenraumDienste modelle={grundmodelle(d.kennung)} /></td></tr>
             {/if}
             {#if pruefen === d.kennung}
@@ -187,6 +196,9 @@
 <style>
   :global(.seite-dienste .anbieter-zeile td) { padding-top: 0; }
   :global(.seite-dienste td.aktionen) { white-space: nowrap; }
+  .aufklapper { gap: 6px; padding-inline: 6px; }
+  .aufklapper i.pfeil { font-size: 10px; transition: transform 0.15s; }
+  .aufklapper .pfeil.auf { transform: rotate(90deg); }
   :global(.seite-dienste .adresse) { overflow-wrap: anywhere; }
   :global(.seite-dienste .nur-lesen) { padding: var(--a2) 0; color: var(--text-2); }
   :global(.seite-dienste .rechner) { display: flex; flex-wrap: wrap; align-items: center; gap: 4px var(--a2); margin-top: 4px; color: var(--text-2); }

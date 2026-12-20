@@ -27,6 +27,7 @@ class Faehigkeit(str, Enum):
     MUSIK = "musik"
     WERKZEUG = "werkzeug"
     TON = "ton"                       # Tonarbeit ohne Modell (wandeln, messen, mischen): rechnet auf dem Mac
+    VEKTORSUCHE = "vektorsuche"       # Vektorspeicher: Abschnitte nach Bedeutung suchen und ablegen (Fundus, HELF-521); lädt wie ein Modell
 
 
 class Eignung(str, Enum):
@@ -191,7 +192,7 @@ class Automatik(str, Enum):
 WORT: dict[str, str] = {
     "text": "Text", "einbettung": "Einbettung", "uebersetzen": "Übersetzen", "einordnen": "Einordnen", "hoeren": "Hören",
     "bild_beschreiben": "Bild beschreiben", "bild_erzeugen": "Bild erzeugen", "bild_bearbeiten": "Bild bearbeiten", "bild_erkennen": "Bild erkennen", "handschrift_erkennen": "Handschrift erkennen", "stimme": "Stimme", "stimme_klonen": "Stimmklon", "sprecher_erkennen": "Sprecher erkennen",
-    "sprecher_trennen": "Sprecher trennen", "musik": "Musik", "werkzeug": "Werkzeuge", "ton": "Ton bearbeiten",
+    "sprecher_trennen": "Sprecher trennen", "musik": "Musik", "werkzeug": "Werkzeuge", "ton": "Ton bearbeiten", "vektorsuche": "Vektorsuche",
     "eingereiht": "Eingereiht", "wartet_speicher": "Wartet auf Speicher", "wartet_ruhe": "Wartet auf Ruhe", "zugeteilt": "Zugeteilt", "laeuft": "Läuft", "pausiert": "Pausiert",
     "fertig": "Fertig", "abgebrochen": "Abgebrochen", "fehlgeschlagen": "Fehlgeschlagen", "abgelehnt": "Abgelehnt",
     "umleiten": "Umleiten", "leerlauf_raeumen": "Leerlauf räumen", "vorwaermen": "Vorwärmen", "kette_ausweichen": "Auf Alternative ausweichen",

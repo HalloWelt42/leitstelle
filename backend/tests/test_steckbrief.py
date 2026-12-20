@@ -74,3 +74,20 @@ async def test_e20_steckbrief_ueber_fassade_und_von_hand(tmp_path):
         await app.state.betrieb._messwerte_holen()
         sicht = next(m for m in (await c.get("/api/lage")).json()["modelle"] if m["familie"] == "qwen/qwen3-next-80b")
         assert sicht["steckbrief"]["gemessen"]["auftraege"] == 1 and sicht["steckbrief"]["herkunft"]["gemessen"] == "gemessen"
+
+
+async def test_e20b_ruhezeit_je_modell_von_hand(tmp_path):
+    """HELF-521: eigene Ruhezeit je Modellfamilie über /api/ruhezeiten, in der Lage sichtbar, im Prüfprotokoll, nach dem
+    Neustart noch da; leer gilt wieder "Entladen nach"."""
+    async with aufbau(tmp_path) as (c, anw, lage, app):
+        sicht = lambda d: next(m for m in d["modelle"] if m["familie"] == "qwen/qwen3-next-80b")
+        vorher = sicht((await c.get("/api/lage")).json())
+        assert vorher["ruhezeit_s"] == 60 and not vorher["ruhezeit_eigen"]
+        assert (await c.put("/api/ruhezeiten", json={"familie": "qwen/qwen3-next-80b", "sekunden": 600})).status_code == 200
+        jetzt = sicht((await c.get("/api/lage")).json())
+        assert jetzt["ruhezeit_s"] == 600 and jetzt["ruhezeit_eigen"]
+        assert await app.state.betrieb.ablage.ruhezeiten.alle() == {"qwen/qwen3-next-80b": 600}
+        assert (await c.put("/api/ruhezeiten", json={"familie": "gibt-es-nicht", "sekunden": 600})).status_code == 404
+        assert (await c.put("/api/ruhezeiten", json={"familie": "qwen/qwen3-next-80b", "sekunden": 5})).status_code == 422
+        assert (await c.put("/api/ruhezeiten", json={"familie": "qwen/qwen3-next-80b", "sekunden": None})).status_code == 200
+        assert sicht((await c.get("/api/lage")).json())["ruhezeit_s"] == 60

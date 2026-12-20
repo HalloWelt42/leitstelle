@@ -28,6 +28,7 @@ export const FAEHIGKEIT: Record<Faehigkeit, { wort: string; symbol: string; farb
   musik: { wort: 'Musik', symbol: 'fa-music', farbe: 'var(--violett)', klasse: 'musik' },
   werkzeug: { wort: 'Werkzeuge', symbol: 'fa-screwdriver-wrench', farbe: 'var(--sand)', klasse: 'werkzeug' },
   ton: { wort: 'Ton bearbeiten', symbol: 'fa-wave-square', farbe: 'var(--minze)', klasse: 'hoeren' },
+  vektorsuche: { wort: 'Vektorsuche', symbol: 'fa-database', farbe: 'var(--petrol)', klasse: 'einbettung' },
 };
 
 /** Hauptfähigkeit eines Modells für Farbe und Symbol: Bild vor Einbettung vor Text */

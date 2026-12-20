@@ -91,6 +91,14 @@ class SteckbriefEintrag(BaseModel):
         return werte
 
 
+class RuhezeitEintrag(BaseModel):
+    """Eigene Ruhezeit einer Modellfamilie (HELF-521): so lange nach dem letzten Auftrag bleibt sie geladen, statt "Entladen
+    nach" aus dem Regelwerk. Ohne Sekunden gilt wieder die Vorgabe des Regelwerks."""
+
+    familie: str
+    sekunden: float | None = Field(default=None, ge=10, le=86400)
+
+
 class FaehigkeitsprobeEintrag(BaseModel):
     """Ergebnis der letzten Probe einer Fähigkeit eines Modells (von Hand ausgelöst, PROTOKOLL 4.8)."""
 

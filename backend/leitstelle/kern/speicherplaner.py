@@ -48,7 +48,7 @@ def entladbar(verbund: Verbund, m: Modell, jetzt: float, nur_leerlauf: bool, lee
         zuletzt = m.letzte_nutzung_s if m.letzte_nutzung_s is not None else m.geladen_seit_s
         if zuletzt is not None and jetzt - zuletzt < r.bedarfsfrist_s:
             return False, f"vor {jetzt - zuletzt:.0f} s zuletzt gebraucht (Bedarfsfrist {r.bedarfsfrist_s:.0f} s)"
-    grenze = r.entladen_nach_s if leerlauf_grenze_s is None else leerlauf_grenze_s
+    grenze = verbund.entladen_nach_s(m) if leerlauf_grenze_s is None else leerlauf_grenze_s
     if nur_leerlauf and m.letzte_nutzung_s is not None and jetzt - m.letzte_nutzung_s < grenze:
         return False, f"wurde vor {jetzt - m.letzte_nutzung_s:.0f} s zuletzt genutzt (Frist {grenze:.0f} s)"
     return True, "darf weichen"

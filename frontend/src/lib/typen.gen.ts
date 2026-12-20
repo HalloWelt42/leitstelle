@@ -37,7 +37,8 @@ export type Faehigkeit =
   | 'sprecher_trennen'
   | 'musik'
   | 'werkzeug'
-  | 'ton';
+  | 'ton'
+  | 'vektorsuche';
 export type Prioritaet = 0 | 1 | 2 | 3;
 /**
  * This interface was referenced by `Leitstelle`'s JSON-Schema
@@ -234,6 +235,7 @@ export interface Leitstelle {
   DienstAenderung?: DienstAenderung;
   AnwendungDaten?: AnwendungDaten;
   SteckbriefEintrag?: SteckbriefEintrag;
+  RuhezeitEintrag?: RuhezeitEintrag;
   RegelwerkAenderung?: RegelwerkAenderung;
 }
 /**
@@ -636,6 +638,8 @@ export interface ModellSicht {
   sperre: string | null;
   fehlt: string | null;
   zu_gross: string | null;
+  ruhezeit_s: number;
+  ruhezeit_eigen: boolean;
 }
 /**
  * This interface was referenced by `Leitstelle`'s JSON-Schema
@@ -1219,6 +1223,17 @@ export interface SteckbriefEintrag {
   eignung?: Eignung[];
   sprachen?: string[];
   parameter_aktiv_mrd?: number | null;
+}
+/**
+ * Eigene Ruhezeit einer Modellfamilie (HELF-521): so lange nach dem letzten Auftrag bleibt sie geladen, statt "Entladen
+ * nach" aus dem Regelwerk. Ohne Sekunden gilt wieder die Vorgabe des Regelwerks.
+ *
+ * This interface was referenced by `Leitstelle`'s JSON-Schema
+ * via the `definition` "RuhezeitEintrag".
+ */
+export interface RuhezeitEintrag {
+  familie: string;
+  sekunden?: number | null;
 }
 /**
  * Von Hand: einzelne Werte und Schalter; was fehlt, bleibt.

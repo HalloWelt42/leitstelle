@@ -3,11 +3,10 @@
   import { arbeit } from '../lib/arbeit.svelte';
   import { uhrzeit } from '../lib/format';
   import { meldungen, tun } from '../lib/meldung.svelte';
-  import type { AnwendungDaten, AnwendungSicht, Faehigkeit as F, Lagebild, Prioritaet, Zone } from '../lib/typen.gen';
+  import type { AnwendungDaten, Faehigkeit as F, Lagebild, Prioritaet, Zone } from '../lib/typen.gen';
   import { weg } from '../lib/weg.svelte';
   import { FAEHIGKEIT, PRIORITAET } from '../lib/wort';
-  import Faehigkeit from '../teile/Faehigkeit.svelte';
-  import ZoneMarke from '../teile/ZoneMarke.svelte';
+  import Faehigkeiten from '../teile/Faehigkeiten.svelte';
 
   let { bild }: { bild: Lagebild } = $props();
 
@@ -83,59 +82,93 @@
     if (r) { schluessel = r.schluessel; frage = null; }
   }
 
-  const zonenWort = (a: AnwendungSicht) => a.zonen;
+  // Liste: Sicht (alle, aktiv, extern, gesperrt) und Suche; Last je Anwendung aus den offenen Aufträgen
+  let sicht = $state<'alle' | 'aktiv' | 'extern' | 'gesperrt'>('alle');
+  let suche = $state('');
+  const last = (k: string) => ({ laufen: bild.auftraege.filter((x) => x.anwendung === k && x.zustand === 'laeuft').length,
+                                 warten: bild.auftraege.filter((x) => x.anwendung === k && x.zustand !== 'laeuft').length });
+  const aktiv = $derived(bild.anwendungen.filter((a) => bild.auftraege.some((x) => x.anwendung === a.kennung)));
+  const gesperrt = $derived(bild.anwendungen.filter((a) => a.gesperrt));
+  const liste = $derived((sicht === 'aktiv' ? aktiv : sicht === 'extern' ? bild.anwendungen.filter((a) => a.extern_erlaubt) : sicht === 'gesperrt' ? gesperrt : bild.anwendungen)
+    .filter((a) => !suche.trim() || a.name.toLowerCase().includes(suche.trim().toLowerCase())));
+  const ZONE: Record<string, string> = { heim: 'Heimnetz', fern: 'Über VPN' };
 </script>
 
 <div class="seiteninhalt seite-anwendungen">
   <div class="rahmen-kopf">
     <div class="seitenkopf">
-      <h1>Anwendungen</h1><span class="zahl">{bild.anwendungen.length}</span>
+      <h1>Anwendungen</h1>
+      <div class="kennzahlen">
+      <div class="kennzahl"><b>{bild.anwendungen.length}</b><span>Anwendungen</span></div>
+      <div class="kennzahl"><b>{bild.anwendungen.filter((a) => a.extern_erlaubt).length}</b><span>dürfen extern</span></div>
+      {#if bild.anwendungen.some((a) => a.gesperrt)}<div class="kennzahl fehler"><b>{bild.anwendungen.filter((a) => a.gesperrt).length}</b><span>gesperrt</span></div>{/if}
+    </div>
       <div class="aktionen">
         <a class="knopf haupt" href={weg.pfad('anwendungen', 'neu')} onclick={(e) => weg.klick(e, 'anwendungen', 'neu')}
            title="Neue Anwendung anlegen: Name und Rechte; der Schlüssel wird erzeugt"><i class="fa-solid fa-plus"></i> Anwendung anlegen</a>
       </div>
     </div>
-    <div class="kennzahlen">
-      <div class="kennzahl"><b>{bild.anwendungen.length}</b><span>Anwendungen</span></div>
-      <div class="kennzahl"><b>{bild.anwendungen.filter((a) => a.extern_erlaubt).length}</b><span>Dürfen extern</span></div>
-      {#if bild.anwendungen.some((a) => a.gesperrt)}<div class="kennzahl fehler"><b>{bild.anwendungen.filter((a) => a.gesperrt).length}</b><span>Gesperrt</span></div>{/if}
-    </div>
+    
   </div>
 
-  <div class="spalten breit-rechts">
-    <div class="rollfeld tabellen-raum">
-      {#if bild.anwendungen.length}
-        <table class="tabelle karten">
-          <thead><tr><th>Anwendung</th><th>Zustand</th><th>Fähigkeiten</th><th>Priorität</th><th>Zonen</th></tr></thead>
-          <tbody>
-            {#each bild.anwendungen as a (a.kennung)}
-              <tr class:gewaehlt={gewaehlt?.kennung === a.kennung} style="cursor: pointer" onclick={() => weg.gehe('anwendungen', a.kennung, true)}>
-                <td><div class="name"><a href={weg.pfad('anwendungen', a.kennung)} onclick={(e) => { e.stopPropagation(); weg.klick(e, 'anwendungen', a.kennung); }}>{a.name}</a></div>
-                  <div class="wo klein leise">angelegt {uhrzeit(a.angelegt_s)}</div></td>
-                <td data-titel="Zustand">{#if a.gesperrt}<span class="zustand fehler" title={a.sperrgrund}><i class="fa-solid fa-ban"></i>Gesperrt</span>{:else}<span class="zustand fertig"><i class="fa-solid fa-circle-check"></i>Frei</span>{/if}</td>
-                <td data-titel="Fähigkeiten"><div class="marken">{#each a.faehigkeiten.filter((f) => f !== 'uebersetzen' && f !== 'werkzeug') as f (f)}<Faehigkeit wert={f} />{/each}</div></td>
-                <td data-titel="Priorität"><span class="prio {PRIORITAET[a.prioritaet].klasse}">{PRIORITAET[a.prioritaet].wort}</span></td>
-                <td data-titel="Zonen">{#each zonenWort(a) as z (z)}<ZoneMarke wert={z} /> {/each}</td>
-              </tr>
-            {/each}
-          </tbody>
-        </table>
-      {:else}
-        <div class="leer"><i class="fa-solid fa-cubes"></i><h2>Noch keine Anwendung</h2>
-          <p>Jede Anwendung bekommt einen eigenen Schlüssel. Programme, die nur die gewöhnliche OpenAI-Schnittstelle kennen, stellen nur Adresse und Schlüssel um.</p>
-          <a class="knopf haupt" href={weg.pfad('anwendungen', 'neu')} onclick={(e) => weg.klick(e, 'anwendungen', 'neu')}><i class="fa-solid fa-plus"></i> Anwendung anlegen</a></div>
-      {/if}
-    </div>
-
-    <div class="rollfeld">
-      {#if neuerSchluessel && gewaehlt}
+  <div class="rollfeld">
+    {#if neuerSchluessel && gewaehlt}
         <div class="hinweis warnung schluessel-neu" style="margin-bottom: var(--a3)"><i class="fa-solid fa-key"></i>
           <span>Schlüssel für <b>{neuerSchluessel.name}</b>: <code>{neuerSchluessel.schluessel}</code>. Er bleibt hier unter dem Auge abrufbar.</span>
           <button class="knopf klein" onclick={() => neuerSchluessel && kopieren(neuerSchluessel.schluessel)}><i class="fa-solid fa-copy"></i> Kopieren</button>
           <button class="knopf klein ohne" onclick={() => (neuerSchluessel = null)}>Schließen</button></div>
       {/if}
 
-      {#if gewaehlt || anlegen}
+    {#if anlegen}
+      <section class="block anlegen">{@render bearbeiten()}</section>
+    {/if}
+    {#if bild.anwendungen.length}
+      <section class="block">
+        <div class="blockkopf">
+          <div class="filter">
+            <button class="chip" class:aktiv={sicht === 'alle'} onclick={() => (sicht = 'alle')}>Alle <span class="zahl">{bild.anwendungen.length}</span></button>
+            <button class="chip" class:aktiv={sicht === 'aktiv'} onclick={() => (sicht = 'aktiv')} title="Mit laufenden oder wartenden Aufträgen">Aktiv <span class="zahl">{aktiv.length}</span></button>
+            <button class="chip" class:aktiv={sicht === 'extern'} onclick={() => (sicht = 'extern')}>Extern erlaubt <span class="zahl">{bild.anwendungen.filter((x) => x.extern_erlaubt).length}</span></button>
+            {#if gesperrt.length}<button class="chip" class:aktiv={sicht === 'gesperrt'} onclick={() => (sicht = 'gesperrt')}>Gesperrt <span class="zahl">{gesperrt.length}</span></button>{/if}
+          </div>
+          <span class="rechts"><label class="suche"><i class="fa-solid fa-magnifying-glass"></i><input class="eingabe kurz" placeholder="Anwendung suchen" bind:value={suche} /></label></span>
+        </div>
+        <table class="dicht">
+          <thead><tr><th class="eng"></th><th>Anwendung</th><th>Zustand</th><th>Fähigkeiten</th><th>Priorität</th><th>Zonen</th><th class="r">Angelegt</th></tr></thead>
+          <tbody>
+            {#each liste as a (a.kennung)}
+              {@const offen = gewaehlt?.kennung === a.kennung}
+              {@const l = last(a.kennung)}
+              <tr class="eintrag" class:offen onclick={() => weg.gehe('anwendungen', offen ? null : a.kennung, true)}>
+                <td class="eng"><i class="fa-solid fa-chevron-right pfeil"></i></td>
+                <td><a class="n" href={weg.pfad('anwendungen', a.kennung)} onclick={(e) => { e.stopPropagation(); weg.klick(e, 'anwendungen', offen ? null : a.kennung); }}>{a.name}</a></td>
+                <td>{#if a.gesperrt}<span class="zst fehler" title={a.sperrgrund}>gesperrt</span>
+                  {:else if l.laufen}<span class="zst laeuft">rechnet{l.laufen > 1 ? ` ${l.laufen}` : ''}{l.warten ? ` · ${l.warten} warten` : ''}</span>
+                  {:else if l.warten}<span class="zst wartet">{l.warten} {l.warten === 1 ? 'wartet' : 'warten'}</span>
+                  {:else}<span class="zst aus">frei</span>{/if}</td>
+                <td><Faehigkeiten liste={a.faehigkeiten.filter((f) => f !== 'uebersetzen' && f !== 'werkzeug')} /></td>
+                <td>{PRIORITAET[a.prioritaet].wort}</td>
+                <td>{#if a.extern_erlaubt}<span class="extern">Extern</span>{', '}{/if}{a.zonen.filter((z) => z !== 'extern').map((z) => ZONE[z]).join(', ')}</td>
+                <td class="r zahl unter">{uhrzeit(a.angelegt_s)}</td>
+              </tr>
+              {#if offen}
+                <tr class="detail"><td colspan="7"><div class="anw-detail">{@render bearbeiten()}{@render zugangKarte()}</div></td></tr>
+              {/if}
+            {:else}
+              <tr><td colspan="7" class="unter">Keine Anwendung passt.</td></tr>
+            {/each}
+          </tbody>
+        </table>
+      </section>
+    {:else}
+      <div class="leer"><i class="fa-solid fa-cubes"></i><h2>Noch keine Anwendung</h2>
+        <p>Jede Anwendung bekommt einen eigenen Schlüssel. Programme, die nur die gewöhnliche OpenAI-Schnittstelle kennen, stellen nur Adresse und Schlüssel um.</p>
+        <a class="knopf haupt" href={weg.pfad('anwendungen', 'neu')} onclick={(e) => weg.klick(e, 'anwendungen', 'neu')}><i class="fa-solid fa-plus"></i> Anwendung anlegen</a></div>
+    {/if}
+  </div>
+</div>
+
+{#snippet bearbeiten()}
         <div class="karte">
           <h3><i class="fa-solid {anlegen ? 'fa-plus' : 'fa-cube'}"></i>{anlegen ? 'Neue Anwendung' : gewaehlt?.name}
             {#if gewaehlt?.gesperrt}<span class="rechts zustand fehler"><i class="fa-solid fa-ban"></i>Gesperrt: {gewaehlt.sperrgrund}</span>{/if}</h3>
@@ -198,7 +231,10 @@
           {/if}
         </div>
 
-        {#if gewaehlt}
+{/snippet}
+
+{#snippet zugangKarte()}
+{#if gewaehlt}
           <div class="karte">
             <h3><i class="fa-solid fa-key"></i>Zugang <span class="rechts">Schlüssel als Bearer</span></h3>
             <div class="zugang-zeile">
@@ -221,10 +257,14 @@
             <div class="einbau"><code>Authorization: Bearer &lt;Schlüssel&gt;</code></div>
             <p class="leise klein" style="margin-top: var(--a2)">Jede Anfrage nennt ihr Modell (Name darf bleiben, wie er ist); weitere in eigener Reihenfolge als <code>alternativen</code>. Ohne Modell lehnt die Leitstelle ab, sie wählt keins. Lese-Zeitgrenzen in der Anwendung entfernen; während des Wartens kommen Kommentarzeilen.</p>
           </div>
-        {/if}
-      {:else}
-        <div class="leer"><i class="fa-solid fa-hand-pointer"></i><h2>Anwendung wählen</h2><p>Links eine Anwendung anklicken oder eine neue anlegen.</p></div>
-      {/if}
-    </div>
-  </div>
-</div>
+{/if}
+{/snippet}
+
+<style>
+  .anw-detail { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: var(--a3); padding: var(--a2) 0; cursor: auto; }
+  .anw-detail :global(.karte) { margin: 0; }
+  .anlegen { padding: var(--a3); }
+  .extern { color: var(--gefahr); }
+  .suche { display: inline-flex; align-items: center; gap: var(--a2); color: var(--text-3); }
+  @media (max-width: 1100px) { .anw-detail { grid-template-columns: minmax(0, 1fr); } }
+</style>

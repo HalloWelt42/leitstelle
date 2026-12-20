@@ -74,6 +74,14 @@ class SteckbriefTabelle(Basis):
     parameter_aktiv_mrd: Mapped[float | None] = mapped_column(Float, nullable=True)
 
 
+class RuhezeitTabelle(Basis):
+    """Je Modellfamilie die eigene Ruhezeit (HELF-521); fehlt eine Zeile, gilt "Entladen nach" aus dem Regelwerk."""
+
+    __tablename__ = "ruhezeiten"
+    familie: Mapped[str] = mapped_column(String(255), primary_key=True)
+    sekunden: Mapped[float] = mapped_column(Float)
+
+
 class FaehigkeitsprobeTabelle(Basis):
     """Je Modellfamilie und Fähigkeit das Ergebnis der letzten Probe von Hand."""
 

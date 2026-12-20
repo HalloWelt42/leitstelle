@@ -113,6 +113,12 @@ Weiß eine App, dass sie gleich weiterarbeitet (die nächste Runde, die nächste
 gegen das Entladen nach Leerlauf: braucht ein anderer Auftrag den Platz, weicht das Modell nach der Bedarfsfrist trotzdem. Er
 ersetzt nicht das Bündeln: eine App sammelt, was zusammengehört, und schickt es am Stück (HELF-265).
 
+Eine eigene Ruhezeit je Modell (HELF-521) ersetzt "Entladen nach" für genau dieses Modell: unter Modelle in der Zeile
+des Modells, "Ruhezeit", gespeichert je Familie (`PUT /api/ruhezeiten`, `{"familie": ..., "sekunden": 600}`; `null`
+zurück zur Vorgabe). Gedacht für Dienste, deren Start lange dauert und die in Schüben gebraucht werden, etwa den
+Vektorspeicher: er lädt bei der ersten Suche, bleibt die Ruhezeit nach der letzten Anfrage und gibt dann seinen Speicher
+frei. Die Auskunft über die Lage (`/v1/lage`) zählt nicht als Anfrage; nur Aufrufe über `/v1/dienste/<name>` halten ihn.
+
 ## 8. Pflichten der App (Prüfliste)
 
 - [ ] nennt bei jeder Anfrage ihr Modell (Einstellung der App, Auswahl aus dem Angebot der Leitstelle)
@@ -132,6 +138,7 @@ ersetzt nicht das Bündeln: eine App sammelt, was zusammengehört, und schickt e
 | Vorrang auf dem Rechner, Nachlauf | Vorrang | Sprachausgabe, 30 s | Vorgabe |
 | Ruhe ab | Nur bei Ruhe | 60 s | Vorgabe |
 | Entladen nach | Speicher und Laden | 60 s | Vorgabe |
+| Ruhezeit je Modell | Modelle, Zeile des Modells | wie "Entladen nach" | Vektorspeicher 600 s |
 | Halten höchstens | Speicher und Laden | 600 s | Vorgabe |
 | Akku: keine Arbeit unter, wieder Arbeit ab | Läufer und Last | 30 %, 35 % | 30 %, 70 % |
 | Durchlass in der Prüfung, Prüffenster höchstens | Vorrang | Sprachausgabe, 1800 s | Vorgabe |

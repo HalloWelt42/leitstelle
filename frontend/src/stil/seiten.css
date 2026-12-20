@@ -6,11 +6,6 @@
  */
 
 /* ═══ uebersicht.html ═══ */
-.seite-uebersicht .ueber-kopf { display: flex; align-items: center; gap: var(--a4); flex-wrap: wrap; }
-  .seite-uebersicht .ueber-kopf h1 { margin: 0; }
-  .seite-uebersicht .ueber-kopf .lagezeile { color: var(--text-2); }
-  .seite-uebersicht .ueber-kopf .lagezeile b { color: var(--warn); font-weight: 600; }
-  .seite-uebersicht .ueber-kopf .aktionen { margin-left: auto; display: flex; gap: var(--a2); }
   .seite-uebersicht .kennzahlen { margin-top: var(--a3); }
 
   /* Laufende Aufträge unter dem Netzbild */
@@ -46,7 +41,7 @@
   .seite-uebersicht .wartet-k .eintrag .v { font-size: var(--klein); color: var(--text); margin-top: 6px; display: flex; gap: var(--a2); align-items: flex-start; }
   .seite-uebersicht .wartet-k .eintrag .v i { color: var(--akzent); margin-top: 4px; }
   .seite-uebersicht .wartet-k .eintrag .tun { display: flex; gap: var(--a2); margin-top: var(--a2); flex-wrap: wrap; }
-  .seite-uebersicht .meldungen .m { display: grid; grid-template-columns: 62px 24px minmax(0, 1fr); gap: var(--a2); align-items: baseline; padding: 6px 0; border-top: 1px solid var(--rand); font-size: var(--klein); }
+  .seite-uebersicht .meldungen .m { display: grid; grid-template-columns: 62px 24px minmax(0, 1fr); gap: var(--a2); align-items: baseline; padding: 6px 0; font-size: var(--klein); }
   /* lange Pfade und Prozessnamen brechen um, statt über den Kasten hinauszuragen (HELF-66) */
   .seite-uebersicht .meldungen .m > span:last-child { min-width: 0; overflow-wrap: anywhere; }
   .seite-uebersicht .meldungen .m:first-of-type { border-top: 0; }
@@ -107,7 +102,7 @@
   .seite-auftraege .zeitleiste .e.signal i { color: var(--akzent); font-size: 13px; }
   .seite-auftraege .zeitleiste .e.jetzt i { color: var(--akzent); animation: blinken 1.6s ease-in-out infinite; }
   .seite-auftraege .tun { display: flex; gap: var(--a2); flex-wrap: wrap; margin-top: var(--a3); }
-  .seite-auftraege .signalkarte .s { display: grid; grid-template-columns: 26px minmax(0, 1fr); gap: var(--a2); padding: 8px 0; border-top: 1px solid var(--rand); font-size: var(--klein); align-items: baseline; }
+  .seite-auftraege .signalkarte .s { display: grid; grid-template-columns: 26px minmax(0, 1fr); gap: var(--a2); padding: 8px 0; font-size: var(--klein); align-items: baseline; }
   .seite-auftraege .signalkarte .s:first-of-type { border-top: 0; }
   .seite-auftraege .signalkarte .s i { text-align: center; color: var(--akzent); }
   .seite-auftraege .signalkarte .s.zurueck i { color: var(--info); }
@@ -158,7 +153,7 @@
   .seite-auftraege .zeitleiste .e.signal i { color: var(--akzent); font-size: 13px; }
   .seite-auftraege .zeitleiste .e.jetzt i { color: var(--akzent); animation: blinken 1.6s ease-in-out infinite; }
   .seite-auftraege .tun { display: flex; gap: var(--a2); flex-wrap: wrap; margin-top: var(--a3); }
-  .seite-auftraege .signalkarte .s { display: grid; grid-template-columns: 26px minmax(0, 1fr); gap: var(--a2); padding: 8px 0; border-top: 1px solid var(--rand); font-size: var(--klein); align-items: baseline; }
+  .seite-auftraege .signalkarte .s { display: grid; grid-template-columns: 26px minmax(0, 1fr); gap: var(--a2); padding: 8px 0; font-size: var(--klein); align-items: baseline; }
   .seite-auftraege .signalkarte .s:first-of-type { border-top: 0; }
   .seite-auftraege .signalkarte .s i { text-align: center; color: var(--akzent); }
   .seite-auftraege .signalkarte .s.zurueck i { color: var(--info); }
@@ -199,43 +194,9 @@
 /* Kennzahl für externe Modelle (Koralle = Zone extern) */
   .seite-modelle .kennzahl.extern b { color: var(--koralle); }
 
-  /* Speicherzeile im Kopf: Name und Lage, Balken mit Budgetmarke, Legende */
-  .seite-modelle .speicherkopf { margin-top: var(--a3); padding: var(--a3) var(--a4) var(--a4); background: var(--bereich); border-radius: var(--r2); }
-  .seite-modelle .speicherkopf .sp-zeile { display: flex; align-items: baseline; gap: var(--a3); flex-wrap: wrap; }
-  .seite-modelle .speicherkopf .sp-zeile .n { font-weight: 600; }
-  .seite-modelle .speicherkopf .sp-zeile .w { font-size: var(--klein); color: var(--text-3); }
-  .seite-modelle .speicherkopf .sp-zeile .w.warn { color: var(--warn); font-weight: 600; }
-  .seite-modelle .speicherkopf .sp-zeile .speicher-legende { margin: 0 0 0 auto; }
-  .seite-modelle .sp-rahmen { position: relative; padding-top: 26px; }
-  .seite-modelle .budgetmarke { position: absolute; top: 22px; bottom: -5px; width: 2px; background: var(--akzent-flaeche); transform: translateX(-1px); }
-  .seite-modelle .budgetmarke > span { position: absolute; right: 8px; top: -24px; white-space: nowrap; font-size: var(--marke); font-weight: 700;
-                      letter-spacing: 0.04em; color: var(--akzent); }
-  .seite-modelle .legende-strich { display: inline-block; width: 3px; height: 12px; background: var(--akzent-flaeche); margin-right: 6px; vertical-align: -1px; }
-  .seite-modelle .speicher-legende .frei { color: var(--text-3); }
 
-  /* Zwei Spalten, rechts schmaler als in der Vorgabe, damit die Tabelle Platz hat */
-
-  /* Modelltabelle: zwei Zeilen je Zelle, enge Spalten */
-  .seite-modelle .modelltabelle th, .seite-modelle .modelltabelle td { padding-left: var(--a2); padding-right: var(--a2); }
-  .seite-modelle .modelltabelle th { line-height: 1.3; }
-  .seite-modelle .modelltabelle td { padding-top: 9px; padding-bottom: 9px; }
-  .seite-modelle .modelltabelle .n { font-weight: 600; display: flex; align-items: center; gap: 7px; }
-  .seite-modelle .modelltabelle .n i.schutz { color: var(--text-2); font-size: 14px; cursor: help; }
   /* zweite Zeilen dürfen umbrechen: lange Sätze (Instanzen, Parameter, Proben) machten die Tabelle sonst breiter als ihren Raum */
-  .seite-modelle .modelltabelle .zweit { font-size: var(--marke); color: var(--text-3); margin-top: 3px; }
-  .seite-modelle .modelltabelle .zweit .akzent { font-weight: 600; }
-  .seite-modelle .modelltabelle td.zahl .zweit { text-align: right; white-space: nowrap; }
-  .seite-modelle .modelltabelle .dienst { font-size: var(--klein); }
-  .seite-modelle .modelltabelle .knopf.stift { min-width: 0; width: 26px; height: 26px; color: var(--text-3); }
-  .seite-modelle .modelltabelle .knopf.stift i { font-size: 12px; }
-  .seite-modelle .modelltabelle .steckbrief { margin-top: 5px; display: flex; flex-wrap: wrap; gap: 4px 6px; align-items: baseline; font-size: var(--marke); cursor: help; }
-  .seite-modelle .modelltabelle .steckbrief .zweck { color: var(--text-2); flex-basis: 100%; }
-  .seite-modelle .modelltabelle .steckbrief .eignung { padding: 1px 7px; border-radius: 999px; background: var(--bereich); color: var(--text-2); white-space: nowrap; }
-  .seite-modelle .modelltabelle .zustand { white-space: nowrap; }
-  .seite-modelle .modelltabelle .knopf.klein { min-width: 92px; }
   /* gewählte Zeile: Rahmen rundum um die ganze Zeile statt Linien an einzelnen Zellen */
-  .seite-modelle .modelltabelle tr.gewaehlt { outline: 1px solid color-mix(in srgb, var(--akzent-flaeche) 55%, transparent); outline-offset: -1px; }
-  .seite-modelle .modelltabelle tr.gewaehlt td { background: color-mix(in srgb, var(--akzent-flaeche) 8%, transparent); }
 
   /* Rechts: Vorschau des Freigebens */
   .seite-modelle .vorschau .satz { color: var(--text-2); font-size: var(--klein); }
@@ -273,19 +234,13 @@
   .seite-knoten .kk-meta { display: flex; gap: var(--a3); flex-wrap: wrap; font-size: var(--klein); color: var(--text-2); margin-top: calc(-1 * var(--a2)); }
   /* Messung links, Dienste und Maschinenraum rechts; ist die Karte schmal (zwei Rechner zwischen 1100 und 1440 Pixeln), stehen
      beide untereinander statt rechts eine Spalte von 94 Pixeln zu lassen */
-  .seite-knoten .kk-koerper { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: var(--a3) var(--a4); }
-  .seite-knoten .kk-links, .seite-knoten .kk-rechts { display: flex; flex-direction: column; gap: var(--a3); min-width: 0; }
 
   /* Messwerte in einer Zeile: Symbol, Zahl, Wort */
-  .seite-knoten .kk-werte { display: flex; gap: var(--a2) var(--a4); flex-wrap: wrap; font-size: var(--klein); color: var(--text-2); }
-  .seite-knoten .kk-werte span { white-space: nowrap; }
-  .seite-knoten .kk-werte i { color: var(--text-3); margin-right: 6px; width: 18px; text-align: center; }
-  .seite-knoten .kk-werte b { font-family: var(--schrift-zahl); font-weight: 600; color: var(--text); }
-  .seite-knoten .kk-werte .warn, .seite-knoten .kk-werte .warn i { color: var(--warn); font-weight: 600; }
-  .seite-knoten .kk-rolle { display: flex; flex-wrap: wrap; align-items: center; gap: 6px var(--a2); }
+  .seite-knoten .kk-klappen { margin: 0 calc(-1 * var(--a4)); }
+  .seite-knoten .kk-klappen details.aufklapp { margin-top: 0; }
 
   /* Dienste mit Zustandspunkt und Wort */
-  .seite-knoten .kk-dienste ul { list-style: none; margin: 4px 0 0; padding: 0; display: grid; gap: 6px; }
+  .seite-knoten ul.kk-dienste { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
   .seite-knoten .kk-dienste li { display: flex; align-items: center; gap: var(--a2); font-size: var(--klein); min-width: 0; }
   .seite-knoten .kk-dienste li .punkt { margin: 0; }
   .seite-knoten .kk-dienste li .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -293,10 +248,6 @@
   .seite-knoten .kk-leer { margin-top: 4px; font-size: var(--klein); color: var(--text-3); }
 
   /* Kleiner Speicher-Verlauf unten rechts in der Karte */
-  .seite-knoten .kk-verlauf { margin-top: auto; }
-  .seite-knoten .kk-verlauf-kopf { display: flex; align-items: baseline; justify-content: space-between; gap: var(--a2); margin-bottom: 4px; }
-  .seite-knoten .kk-verlauf-kopf b { font-family: var(--schrift-zahl); font-weight: 600; font-size: var(--klein); white-space: nowrap; }
-  .seite-knoten .kk-zeitachse { display: flex; justify-content: space-between; margin-top: 4px; font-size: var(--marke); color: var(--text-3); }
   .seite-knoten .knotenkarte .verlauf .jetzt { animation: none; }   /* Ruhe: sechs blinkende Punkte wären zu viel Bewegung */
 
   .seite-knoten .knotenkarte .hinweis { padding: var(--a2) var(--a3); }
@@ -373,7 +324,7 @@
   .seite-dienste .anbindung .einstellung.breit { grid-template-columns: 1fr; gap: var(--a2); }   /* Adresse braucht die ganze Breite */
   .seite-dienste .anbindung .einstellung.breit .wert { justify-content: flex-start; }
   .seite-dienste .anbindung .einstellung.breit .wert .eingabe { flex: 1; width: auto; text-align: left; }
-  .seite-dienste .fm-gruppe + .fm-gruppe { margin-top: var(--a3); padding-top: var(--a3); border-top: 1px solid var(--rand); }
+  .seite-dienste .fm-gruppe + .fm-gruppe { margin-top: var(--a3); padding-top: var(--a3); }
   .seite-dienste .fm-kopf { display: flex; align-items: center; gap: var(--a3); margin-bottom: var(--a1); }
   .seite-dienste .fm-kopf .leise { font-size: var(--klein); }
   .seite-dienste .fm-zeile { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: var(--a3); align-items: center; padding: 5px 0; font-size: var(--klein); }
@@ -410,7 +361,7 @@
   .seite-anschluss .art-karte.an { border-color: color-mix(in srgb, var(--akzent-flaeche) 70%, transparent); background: color-mix(in srgb, var(--akzent-flaeche) 8%, transparent); }
   .seite-anschluss .art-karte.an i { color: var(--akzent); }
   .seite-anschluss .zwei { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: var(--a5); margin-top: var(--a5); }
-  .seite-anschluss .feld { display: grid; grid-template-columns: 170px minmax(0, 1fr); gap: var(--a3); align-items: center; padding: 10px 0; border-top: 1px solid var(--rand); }
+  .seite-anschluss .feld { display: grid; grid-template-columns: 170px minmax(0, 1fr); gap: var(--a3); align-items: center; padding: 10px 0; }
   .seite-anschluss .feld:first-of-type { border-top: 0; }
   .seite-anschluss .feld .n { font-weight: 600; }
   .seite-anschluss .feld .n small { display: block; font-weight: 500; color: var(--text-3); font-size: var(--marke); }
@@ -426,7 +377,7 @@
   .seite-anschluss .pruef .k { color: var(--text-3); }
   .seite-anschluss .pruef .v { color: var(--text); }
   .seite-anschluss .pruef .v .leise { margin-left: 6px; }
-  .seite-anschluss .wege .weg { display: grid; grid-template-columns: 30px minmax(0, 1fr); gap: var(--a3); padding: 10px 0; border-top: 1px solid var(--rand); font-size: var(--klein); }
+  .seite-anschluss .wege .weg { display: grid; grid-template-columns: 30px minmax(0, 1fr); gap: var(--a3); padding: 10px 0; font-size: var(--klein); }
   .seite-anschluss .wege .weg:first-of-type { border-top: 0; padding-top: 0; }
   .seite-anschluss .wege .weg i { font-size: 18px; text-align: center; margin-top: 2px; }
   .seite-anschluss .wege .weg b { display: block; font-size: var(--gross); margin-bottom: 2px; }
@@ -435,7 +386,7 @@
   .seite-anschluss .wege .weg.extern i { color: var(--koralle); }
   .seite-anschluss .wege .weg.agent i { color: var(--akzent); }
   .seite-anschluss .andere { margin-top: var(--a4); }
-  .seite-anschluss .andere .zeile-a { display: grid; grid-template-columns: 150px minmax(0, 1fr); gap: var(--a3); padding: 8px 0; border-top: 1px solid var(--rand); font-size: var(--klein); }
+  .seite-anschluss .andere .zeile-a { display: grid; grid-template-columns: 150px minmax(0, 1fr); gap: var(--a3); padding: 8px 0; font-size: var(--klein); }
   .seite-anschluss .andere .zeile-a:first-of-type { border-top: 0; }
   .seite-anschluss .andere .zeile-a b { color: var(--text); }
   .seite-anschluss .andere .zeile-a span { color: var(--text-2); }
@@ -503,7 +454,7 @@
   .seite-anwendungen .schluessel { display: flex; align-items: center; gap: var(--a2); flex-wrap: wrap; }
   .seite-anwendungen .schluessel .wert { display: inline-flex; align-items: center; height: 42px; padding: 0 var(--a3); background: var(--mulde); border-radius: var(--r2);
                       font-family: var(--schrift-zahl); font-size: var(--gross); letter-spacing: 0.06em; color: var(--text); }
-  .seite-anwendungen .zugang-zeile { display: grid; grid-template-columns: 170px minmax(0, 1fr); gap: var(--a3); align-items: center; padding: var(--a3) 0; border-top: 1px solid var(--rand); }
+  .seite-anwendungen .zugang-zeile { display: grid; grid-template-columns: 170px minmax(0, 1fr); gap: var(--a3); align-items: center; padding: var(--a3) 0; }
   .seite-anwendungen .zugang-zeile:first-of-type { border-top: 0; padding-top: 0; }
   .seite-anwendungen .zugang-zeile .bez { font-weight: 600; }
   .seite-anwendungen .zugang-zeile .bez small { display: block; font-size: var(--klein); color: var(--text-3); font-weight: 500; }
@@ -518,7 +469,7 @@
   /* Rechte: Gruppen mit Etikett */
   .seite-anwendungen .gruppe { margin-top: var(--a3); }
   .seite-anwendungen .gruppe > .etikett { display: block; padding: 0 var(--a4) var(--a2); }
-  .seite-anwendungen .gruppe + .gruppe { margin-top: var(--a4); border-top: 1px solid var(--rand); padding-top: var(--a4); }
+  .seite-anwendungen .gruppe + .gruppe { margin-top: var(--a4); padding-top: var(--a4); }
   .seite-anwendungen .schalter.gesperrt { opacity: 0.55; cursor: not-allowed; }
   .seite-anwendungen .einstellung.breit { grid-template-columns: minmax(0, 1fr) auto; }
   .seite-anwendungen .einstellung .name i.fa-lock { color: var(--text-3); font-size: 14px; }
@@ -526,7 +477,7 @@
 
   /* Signale und Nachrichten */
   .seite-anwendungen .signalkarte .satz { font-size: var(--klein); color: var(--text-2); margin-bottom: var(--a3); }
-  .seite-anwendungen .signal { display: grid; grid-template-columns: 22px minmax(0, 1fr) 56px; gap: var(--a2) var(--a3); padding: 8px 0; border-top: 1px solid var(--rand); font-size: var(--klein); align-items: baseline; }
+  .seite-anwendungen .signal { display: grid; grid-template-columns: 22px minmax(0, 1fr) 56px; gap: var(--a2) var(--a3); padding: 8px 0; font-size: var(--klein); align-items: baseline; }
   .seite-anwendungen .signal:first-of-type { border-top: 0; }
   .seite-anwendungen .signal > i { text-align: center; color: var(--akzent); }
   .seite-anwendungen .signal.zurueck { grid-template-columns: 22px minmax(0, 1fr) 112px; }
@@ -554,10 +505,6 @@
 
 /* ═══ protokoll.html ═══ */
 /* Übersicht dahinter (knapp, wie uebersicht.html) */
-  .seite-protokoll .ueber-kopf { display: flex; align-items: center; gap: var(--a4); flex-wrap: wrap; }
-  .seite-protokoll .ueber-kopf .lagezeile { color: var(--text-2); }
-  .seite-protokoll .ueber-kopf .lagezeile b { color: var(--warn); font-weight: 600; }
-  .seite-protokoll .ueber-kopf .aktionen { margin-left: auto; display: flex; gap: var(--a2); }
   .seite-protokoll .kennzahlen { margin-top: var(--a3); }
   .seite-protokoll .laufend { display: grid; gap: 2px; }
   .seite-protokoll .lauf { display: grid; grid-template-columns: 34px minmax(0, 1fr) 150px 130px; gap: var(--a3); align-items: center;
@@ -578,7 +525,7 @@
   .seite-protokoll .speicherkarte .w { font-size: var(--klein); color: var(--text-3); }
   .seite-protokoll .speicherkarte .w.warn { color: var(--warn); font-weight: 600; }
   .seite-protokoll .speicherkarte .speicher { margin-top: 6px; }
-  .seite-protokoll .meldungen .m { display: grid; grid-template-columns: 62px 24px minmax(0, 1fr); gap: var(--a2); align-items: baseline; padding: 6px 0; border-top: 1px solid var(--rand); font-size: var(--klein); }
+  .seite-protokoll .meldungen .m { display: grid; grid-template-columns: 62px 24px minmax(0, 1fr); gap: var(--a2); align-items: baseline; padding: 6px 0; font-size: var(--klein); }
   /* lange Pfade und Prozessnamen brechen um, statt über den Kasten hinauszuragen (HELF-66) */
   .seite-protokoll .meldungen .m > span:last-child { min-width: 0; overflow-wrap: anywhere; }
   .seite-protokoll .meldungen .m:first-of-type { border-top: 0; }
@@ -687,7 +634,7 @@
   .seite-mobil .m-kenn .kennzahl b { font-size: calc(var(--kennzahl) - 2px); }
 
   /* Aufträge am Telefon: eine Zeile je Auftrag, große Berührflächen */
-  .seite-mobil .m-auftrag { display: grid; grid-template-columns: 40px minmax(0, 1fr) 44px; gap: 12px; align-items: center; padding: 12px 0; border-top: 1px solid var(--rand); }
+  .seite-mobil .m-auftrag { display: grid; grid-template-columns: 40px minmax(0, 1fr) 44px; gap: 12px; align-items: center; padding: 12px 0; }
   .seite-mobil .m-auftrag:first-of-type { border-top: 0; padding-top: 4px; }
   .seite-mobil .m-auftrag .symbol { width: 40px; height: 40px; border-radius: var(--r2); display: grid; place-items: center; background: color-mix(in srgb, var(--f) var(--toenung), transparent); color: var(--f); }
   .seite-mobil .m-auftrag .symbol i { font-size: 17px; }
@@ -706,13 +653,13 @@
   .seite-mobil .m-wahl .halten { font-size: var(--marke); color: var(--text-3); margin-left: auto; }
 
   /* Knoten am Telefon: Name, Speicher, ein Ring */
-  .seite-mobil .m-knoten { display: grid; grid-template-columns: 64px minmax(0, 1fr); gap: 14px; align-items: center; padding: 12px 0; border-top: 1px solid var(--rand); }
+  .seite-mobil .m-knoten { display: grid; grid-template-columns: 64px minmax(0, 1fr); gap: 14px; align-items: center; padding: 12px 0; }
   .seite-mobil .m-knoten:first-of-type { border-top: 0; padding-top: 4px; }
   .seite-mobil .m-knoten .n { font-weight: 600; display: flex; align-items: center; gap: 8px; }
   .seite-mobil .m-knoten .n .punkt { margin: 0; }
   .seite-mobil .m-knoten .w { font-size: calc(var(--klein) - 1px); color: var(--text-2); margin-top: 2px; }
   .seite-mobil .m-knoten .speicher { margin-top: 8px; height: 10px; }
-  .seite-mobil .m-meldung { display: grid; grid-template-columns: 54px 22px minmax(0, 1fr); gap: 8px; padding: 8px 0; border-top: 1px solid var(--rand); font-size: calc(var(--klein) - 1px); align-items: baseline; }
+  .seite-mobil .m-meldung { display: grid; grid-template-columns: 54px 22px minmax(0, 1fr); gap: 8px; padding: 8px 0; font-size: calc(var(--klein) - 1px); align-items: baseline; }
   .seite-mobil .m-meldung > span:last-child { min-width: 0; overflow-wrap: anywhere; }   /* lange Pfade brechen um (HELF-66) */
   .seite-mobil .m-meldung:first-of-type { border-top: 0; }
   .seite-mobil .m-meldung .zeit { color: var(--text-3); min-width: 0; }

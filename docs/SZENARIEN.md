@@ -241,6 +241,8 @@ keine Höchstzahl je Fenster, kein Flattern, mehrere je Rechner und Takt. Die ü
 | S65 | Dienst schützt das Modell | bleibt, keine Maßnahme |
 | S66 | Dreimal gebraucht und entladen im Fenster, Höchstzahl 2 | dreimal entladen, nichts gesperrt, kein Kontingent verbraucht |
 | S67 | Automatik "Vorschlagen" | nur Vorschlag, bleibt geladen |
+| S67b | Modell mit eigener Ruhezeit (Vektorspeicher 600 s), andere mit Vorgabe 60 s | nach 60 s nur die anderen entladen, der Vektorspeicher erst nach 600 s ohne Auftrag (HELF-521) |
+| S67c | Ein Auftrag wartet auf Speicher, ein Modell mit eigener Ruhezeit ist im Leerlauf | weicht erst nach seiner eigenen Ruhezeit, nicht nach der Vorgabe |
 
 Gegentest: an der Fassung davor (0.35.0) scheitern alle, die Regel fehlt dort.
 

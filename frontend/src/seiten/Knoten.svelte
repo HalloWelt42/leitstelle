@@ -5,7 +5,7 @@
   import { tun } from '../lib/meldung.svelte';
   import type { Faehigkeit as FaehigkeitArt, KnotenDaten, KnotenSicht, Lagebild, Zone } from '../lib/typen.gen';
   import { weg } from '../lib/weg.svelte';
-  import { DIENSTZUSTAND, FAEHIGKEIT, GRENZE, KNOTENZUSTAND, knotenzustand } from '../lib/wort';
+  import { DIENSTZUSTAND, FAEHIGKEIT, GRENZE, HINTERGRUNDSTUFE, KNOTENZUSTAND, knotenzustand } from '../lib/wort';
   import AgentFeld from '../teile/AgentFeld.svelte';
   import Akkuwert from '../teile/Akkuwert.svelte';
   import Faehigkeit from '../teile/Faehigkeit.svelte';
@@ -13,8 +13,7 @@
   import DockerRechner from '../teile/DockerRechner.svelte';
   import Laeuferlast from '../teile/Laeuferlast.svelte';
   import RechnerApps from '../teile/RechnerApps.svelte';
-  import Ring from '../teile/Ring.svelte';
-  import Speicherbalken from '../teile/Speicherbalken.svelte';
+  import Speicherleiste from '../teile/Speicherleiste.svelte';
   import ZoneMarke from '../teile/ZoneMarke.svelte';
 
   let { bild }: { bild: Lagebild } = $props();
@@ -76,10 +75,25 @@
   }
 </script>
 
+{#snippet wert(name: string, p: number | null, titel: string)}
+  <div class="wert" title={titel}><span>{name}</span><b class:warn={p != null && p >= 80} class:gefahr={p != null && p >= 95}>{p == null ? '-' : `${Math.round(p)} %`}</b></div>
+{/snippet}
+
 <div class="seiteninhalt seite-knoten">
   <div class="rahmen-kopf">
     <div class="seitenkopf">
-      <h1>Knoten</h1><span class="zahl">{bild.knoten.length}</span>
+      <h1>Knoten</h1>
+      <div class="kennzahlen">
+      <div class="kennzahl"><b>{bild.knoten.length}</b><span>Knoten</span></div>
+      <div class="kennzahl erfolg"><b>{erreichbar.length}</b><span>erreichbar</span><small>mindestens ein Dienst antwortet</small></div>
+      {#if schlafend.length}<div class="kennzahl"><b>{schlafend.length}</b><span>schläft</span><small>Aufträge warten, bis er wach ist</small></div>{/if}
+      {#if unerreichbar.length}<div class="kennzahl fehler"><b>{unerreichbar.length}</b><span>nicht erreichbar</span></div>{/if}
+      <div class="kennzahl"><b>{gb(bild.knoten.reduce((s, k) => s + k.geladen_gb, 0))}</b><span>Modelle im Speicher</span></div>
+      <div class="kennzahl"><b>{mitAgent.length}</b><span>mit Maschinenraum</span><small>Speicher gemessen statt geschätzt</small></div>
+      {#if umgehungen}<div class="kennzahl fehler"><b>{umgehungen}</b><span>am Leitstand vorbei</span><small>Zugriffe auf Modelle ohne die Leitstelle</small></div>{/if}
+      {#if ohneAuftrag}<div class="kennzahl fehler"><b>{ohneAuftrag}</b><span>ohne Auftrag</span><small>Arbeiter des Läufers rechnen ohne die Leitstelle</small></div>{/if}
+      {#if gebremst.length}<div class="kennzahl"><b>{gebremst.length}</b><span>Hintergrund gebremst</span><small>{gebremst.map((k) => k.name).join(', ')}: Rechnerlast</small></div>{/if}
+    </div>
       <div class="aktionen">
         <button class="knopf" onclick={() => (neu = { name: '', adresse: '', speicher_gb: null, zone: 'heim' })}
                 title="Einen Rechner ohne eigenen Modell-Läufer anlegen, etwa einen weiteren Mac nur mit Maschinenraum"><i class="fa-solid fa-server"></i> Rechner hinzufügen</button>
@@ -87,17 +101,7 @@
            title="Einen Dienst anschließen; ein neuer Rechner wird dabei mit eingerichtet"><i class="fa-solid fa-plus"></i> Anschluss hinzufügen</a>
       </div>
     </div>
-    <div class="kennzahlen">
-      <div class="kennzahl"><b>{bild.knoten.length}</b><span>Knoten</span></div>
-      <div class="kennzahl erfolg"><b>{erreichbar.length}</b><span>Erreichbar</span><small>mindestens ein Dienst antwortet</small></div>
-      {#if schlafend.length}<div class="kennzahl"><b>{schlafend.length}</b><span>Schläft</span><small>Aufträge warten, bis er wach ist</small></div>{/if}
-      {#if unerreichbar.length}<div class="kennzahl fehler"><b>{unerreichbar.length}</b><span>Nicht erreichbar</span></div>{/if}
-      <div class="kennzahl"><b>{gb(bild.knoten.reduce((s, k) => s + k.geladen_gb, 0))}</b><span>Modelle im Speicher</span></div>
-      <div class="kennzahl"><b>{mitAgent.length}</b><span>Mit Maschinenraum</span><small>Speicher gemessen statt geschätzt</small></div>
-      {#if umgehungen}<div class="kennzahl fehler"><b>{umgehungen}</b><span>Am Leitstand vorbei</span><small>Zugriffe auf Modelle ohne die Leitstelle</small></div>{/if}
-      {#if ohneAuftrag}<div class="kennzahl fehler"><b>{ohneAuftrag}</b><span>Ohne Auftrag</span><small>Arbeiter des Läufers rechnen ohne die Leitstelle</small></div>{/if}
-      {#if gebremst.length}<div class="kennzahl"><b>{gebremst.length}</b><span>Hintergrund gebremst</span><small>{gebremst.map((k) => k.name).join(', ')}: Rechnerlast</small></div>{/if}
-    </div>
+    
   </div>
 
   <div class="rollfeld">
@@ -125,7 +129,7 @@
         <article class="knotenkarte" class:aus={knotenzustand(k) === 'nicht_erreichbar'}>
           <header class="kk-kopf"><h2>{k.name}</h2><ZoneMarke wert={k.zone} />
             <span class="zustand {zustand.klasse}"><i class="fa-solid {zustand.symbol}"></i>{zustand.wort}{#if k.schlaeft_seit_s != null}&nbsp;seit {uhrzeit(k.schlaeft_seit_s)}{/if}</span></header>
-          <div class="kk-meta"><span class="zahl" title="Adresse im Netz">{k.adresse}</span><span>{gb(k.speicher_gb)} Speicher</span>
+          <div class="kk-meta"><span class="zahl" title="Adresse im Netz">{k.adresse}</span>
             <span title="So viel dürfen Modelle zusammen belegen: {k.speicherlage.budget.text}">Budget {gb(k.budget_gb)}{GRENZE[k.speicherlage.budget.quelle]}</span>
             {#if k.hintergrund_von != null && k.hintergrund_bis != null}<span title="In diesem Fenster ist der Rechner für Hintergrundarbeit bevorzugt"><i class="fa-solid fa-moon"></i> {k.hintergrund_von} bis {k.hintergrund_bis} Uhr</span>{/if}</div>
 
@@ -153,74 +157,80 @@
               <button class="knopf ohne" onclick={() => { bearbeiten = null; entwurf = null; }}>Abbrechen</button>
             </div>
           {:else}
-            <div class="kk-koerper">
-              <div class="kk-links">
-                {#if k.agent.messwerte}
-                  {@const mw = k.agent.messwerte}
-                  <div class="ringe">
-                    {#if mw.cpu_prozent != null}<Ring wert={mw.cpu_prozent} name="Prozessor" />{/if}
-                    {#if mw.grafik_prozent != null}<Ring wert={mw.grafik_prozent} name="Grafik" />{/if}
-                    {#if mw.grafik_belegt_gb != null && k.speicherlage.budget.grafik_grenze_gb}<Ring wert={anteil(mw.grafik_belegt_gb, k.speicherlage.budget.grafik_grenze_gb) ?? 0} name="Grafikspeicher"
-                          titel="Grafikspeicher aller Programme: {gb(mw.grafik_belegt_gb)} von {gb(k.speicherlage.budget.grafik_grenze_gb)} (Grafikgrenze) belegt" />{/if}
-                    <Ring wert={anteil(mw.speicher_belegt_gb, mw.speicher_gesamt_gb) ?? 0} name="Speicher"
-                          titel="Speicher: {gb(mw.speicher_belegt_gb)} von {gb(mw.speicher_gesamt_gb)} belegt (gemessen)" />
-                    {#if mw.swap_gesamt_gb}<Ring wert={anteil(mw.swap_belegt_gb, mw.swap_gesamt_gb) ?? 0} name="Auslagerung"
-                          titel="Auslagerung auf die Platte: {gb(mw.swap_belegt_gb)} von {gb(mw.swap_gesamt_gb)}. Hoch heißt: der Speicher reicht nicht, alles wird langsamer." />{/if}
-                    {#if mw.platte_gesamt_gb && mw.platte_frei_gb != null}<Ring wert={anteil(mw.platte_gesamt_gb - mw.platte_frei_gb, mw.platte_gesamt_gb) ?? 0} name="Platte"
-                          titel="Platte: {gb(mw.platte_gesamt_gb - mw.platte_frei_gb)} von {gb(mw.platte_gesamt_gb)} belegt, {gb(mw.platte_frei_gb)} frei" />{/if}
-                  </div>
-                {/if}
-                <Speicherbalken knoten={k} modelle={bild.modelle} budgetmarke />
-                <div class="kk-werte">
-                  {#if k.agent.messwerte?.akku}<Akkuwert akku={k.agent.messwerte.akku} />{/if}
-                  <span title="Modelle im Speicher"><i class="fa-solid fa-brain"></i><b>{gb(k.geladen_gb)}</b> Modelle</span>
-                  <span title={k.speicherlage.bindet === 'gemessen' ? 'Frei für eine neue Ladung laut Messung (strenger als das Budget)' : 'Frei im Budget'}><i class="fa-solid fa-memory"></i><b>{gb(Math.max(0, k.frei_gb))}</b> frei{k.speicherlage.bindet === 'gemessen' ? ' (gemessen)' : ''}</span>
-                  {#if k.speicherlage.echt?.druck && k.speicherlage.echt.druck !== 'normal'}<span class="warn" title="Das System meldet Speicherdruck: die Leitstelle lädt nichts"><i class="fa-solid fa-triangle-exclamation"></i> Speicherdruck</span>{/if}
-                  <span title="Belegt einschließlich System"><i class="fa-solid fa-chart-pie"></i><b>{prozent(k.belegt_anteil)}</b></span>
-                  <span title="Aufträge, die gerade auf diesem Rechner rechnen"><i class="fa-solid fa-list-check"></i><b>{rechnend(k.kennung)}</b> {rechnend(k.kennung) === 1 ? 'Auftrag' : 'Aufträge'}</span>
-                  {#if k.agent.messwerte?.temperatur_c != null}<span title="Temperatur des Prozessors"><i class="fa-solid fa-temperature-half"></i><b>{komma(k.agent.messwerte.temperatur_c, 0)} °C</b></span>{/if}
-                  {#if k.agent.messwerte?.leistung_w != null}<span title="Leistungsaufnahme des ganzen Rechners"><i class="fa-solid fa-bolt"></i><b>{komma(k.agent.messwerte.leistung_w, 1)}</b> Watt</span>{/if}
-                  {#if k.agent.messwerte?.last_1m != null}<span title="Durchschnittliche Last der letzten Minute (wartende und laufende Prozesse)"><i class="fa-solid fa-gauge"></i><b>{komma(k.agent.messwerte.last_1m, 1)}</b> Last</span>{/if}
-                  {#if k.agent.messwerte?.platte_frei_gb != null}<span title="Freier Platz auf der Platte"><i class="fa-solid fa-hard-drive"></i><b>{gb(k.agent.messwerte.platte_frei_gb)}</b> frei</span>{/if}
-                </div>
-                {#if k.bevorzugt_fuer.length}
-                  <div class="kk-rolle" title="Arbeit dieser Fähigkeiten geht zuerst auf diesen Rechner (Rolle); das Modell wählt immer die App">
-                    <span class="etikett">Bevorzugt für</span>{#each k.bevorzugt_fuer as f (f)}<Faehigkeit wert={f} />{/each}
-                  </div>
-                {/if}
-                {#if k.hintergrund_lage}
-                  <div class="hinweis klein"><i class="fa-solid fa-pause"></i><span>Hintergrund hier angehalten: {k.hintergrund_lage}. Andere Rechner sind davon nicht berührt.</span></div>
-                {/if}
-                {#if k.akku_probe != null}
-                  <div class="hinweis klein"><i class="fa-solid fa-flask"></i><span>Probewert der Abnahme: Akku gilt als <b class="zahl">{k.akku_probe} %</b>; mit dem Ende des Prüffensters gilt wieder der Messwert.</span></div>
-                {/if}
-                {#if k.akku_gesperrt}
-                  <div class="hinweis warnung klein"><i class="fa-solid fa-battery-quarter"></i><span>Akku unter {bild.regelwerk.akku_stopp_prozent} %: nimmt keine neue Arbeit an, bis er wieder {bild.regelwerk.akku_frei_ab_prozent} % hat; Laufendes rechnet zu Ende.</span></div>
-                {/if}
-                {#if knotenzustand(k) === 'schlaeft'}
-                  <div class="hinweis klein"><i class="fa-solid fa-moon"></i><span>Schläft seit {uhrzeit(k.schlaeft_seit_s)}. Aufträge an ihn warten in den Apps, bis er wach ist; seine Dienste werden bis dahin nicht geprüft.</span></div>
-                {/if}
-                {#if wartenAufSpeicher(k.kennung)}
-                  <div class="hinweis warnung klein"><i class="fa-solid fa-memory"></i><span>Wartet auf Speicher: <b class="zahl">{wartenAufSpeicher(k.kennung)}</b></span></div>
-                {/if}
+            {#if k.agent.messwerte}
+              {@const mw = k.agent.messwerte}
+              <div class="werte">
+                {#if mw.cpu_prozent != null}{@render wert('Prozessor', mw.cpu_prozent, 'Rechenlast aller Kerne')}{/if}
+                {#if mw.grafik_prozent != null}{@render wert('Grafik', mw.grafik_prozent, 'Auslastung der Grafik')}{/if}
+                {#if mw.grafik_belegt_gb != null && k.speicherlage.budget.grafik_grenze_gb}{@render wert('Grafikspeicher', anteil(mw.grafik_belegt_gb, k.speicherlage.budget.grafik_grenze_gb),
+                  `Grafikspeicher aller Programme: ${gb(mw.grafik_belegt_gb)} von ${gb(k.speicherlage.budget.grafik_grenze_gb)} (Grafikgrenze) belegt`)}{/if}
+                {@render wert('Speicher', anteil(mw.speicher_belegt_gb, mw.speicher_gesamt_gb), `Speicher: ${gb(mw.speicher_belegt_gb)} von ${gb(mw.speicher_gesamt_gb)} belegt (gemessen)`)}
+                {#if mw.swap_gesamt_gb}{@render wert('Auslagerung', anteil(mw.swap_belegt_gb, mw.swap_gesamt_gb),
+                  `Auslagerung auf die Platte: ${gb(mw.swap_belegt_gb)} von ${gb(mw.swap_gesamt_gb)}. Hoch heißt: der Speicher reicht nicht, alles wird langsamer.`)}{/if}
+                {#if mw.platte_gesamt_gb && mw.platte_frei_gb != null}{@render wert('Platte', anteil(mw.platte_gesamt_gb - mw.platte_frei_gb, mw.platte_gesamt_gb),
+                  `Platte: ${gb(mw.platte_gesamt_gb - mw.platte_frei_gb)} von ${gb(mw.platte_gesamt_gb)} belegt, ${gb(mw.platte_frei_gb)} frei`)}{/if}
+                {#if mw.temperatur_c != null}<div class="wert" title="Temperatur des Prozessors"><span>Temperatur</span><b>{komma(mw.temperatur_c, 0)} °C</b></div>{/if}
+                {#if mw.leistung_w != null}<div class="wert" title="Leistungsaufnahme des ganzen Rechners"><span>Leistung</span><b>{komma(mw.leistung_w, 1)} W</b></div>{/if}
+                {#if mw.akku}<div class="wert"><span>Akku</span><Akkuwert akku={mw.akku} /></div>{/if}
               </div>
-              <div class="kk-rechts">
-                <div class="kk-dienste"><div class="etikett">Dienste</div>
-                  {#if dienste(k.kennung).length}
-                    <ul>{#each dienste(k.kennung) as d (d.kennung)}
-                      <li title="{d.name}: {DIENSTZUSTAND[d.zustand].wort}"><span class="punkt" class:aus={d.zustand !== 'bereit'}></span><span class="name">{d.name}</span><span class="wort">{DIENSTZUSTAND[d.zustand].wort}</span></li>
-                    {/each}</ul>
-                  {:else}<div class="kk-leer">Keine Dienste eingerichtet</div>{/if}
-                </div>
-                <AgentFeld knoten={k} jetzt={bild.zeit_s} />
-              </div>
-            </div>
-            <Laeuferlast knoten={k} regelwerk={bild.regelwerk} jetzt={bild.zeit_s} />
-            {#if k.last.gemeldet}
-              <RechnerApps knoten={k} />
-              <DockerRechner knoten={k} regelwerk={bild.regelwerk} />
             {/if}
-            <AmLeitstandVorbei fremde={k.fremde} verbunden={k.agent.verbunden} />
+            <Speicherleiste knoten={[k]} modelle={bild.modelle} titel="Speicher" eng />
+            {#if k.speicherlage.echt?.druck && k.speicherlage.echt.druck !== 'normal'}
+              <div class="hinweis warnung klein"><i class="fa-solid fa-triangle-exclamation"></i><span>Das System meldet Speicherdruck: die Leitstelle lädt hier nichts.</span></div>
+            {/if}
+            {#if k.hintergrund_lage}
+              <div class="hinweis klein"><i class="fa-solid fa-pause"></i><span>Hintergrund hier angehalten: {k.hintergrund_lage}. Andere Rechner sind davon nicht berührt.</span></div>
+            {/if}
+            {#if k.akku_probe != null}
+              <div class="hinweis klein"><i class="fa-solid fa-flask"></i><span>Probewert der Abnahme: Akku gilt als <b class="zahl">{k.akku_probe} %</b>; mit dem Ende des Prüffensters gilt wieder der Messwert.</span></div>
+            {/if}
+            {#if k.akku_gesperrt}
+              <div class="hinweis warnung klein"><i class="fa-solid fa-battery-quarter"></i><span>Akku unter {bild.regelwerk.akku_stopp_prozent} %: nimmt keine neue Arbeit an, bis er wieder {bild.regelwerk.akku_frei_ab_prozent} % hat; Laufendes rechnet zu Ende.</span></div>
+            {/if}
+            {#if knotenzustand(k) === 'schlaeft'}
+              <div class="hinweis klein"><i class="fa-solid fa-moon"></i><span>Schläft seit {uhrzeit(k.schlaeft_seit_s)}. Aufträge an ihn warten in den Apps, bis er wach ist; seine Dienste werden bis dahin nicht geprüft.</span></div>
+            {/if}
+            {#if wartenAufSpeicher(k.kennung)}
+              <div class="hinweis warnung klein"><i class="fa-solid fa-memory"></i><span>Wartet auf Speicher: <b class="zahl">{wartenAufSpeicher(k.kennung)}</b></span></div>
+            {/if}
+
+            {@const ds = dienste(k.kennung)}
+            {@const gestoert = ds.filter((d) => d.zustand !== 'bereit').length}
+            <div class="kk-klappen">
+              <details class="aufklapp">
+                <summary>Dienste <b>{ds.length}</b><span class="rechts">{#if !ds.length}keine{:else if gestoert}<span class="zst fehler">{gestoert} nicht bereit</span>{:else}<span class="zst fertig">alle bereit</span>{/if}
+                  · {rechnend(k.kennung)} {rechnend(k.kennung) === 1 ? 'Auftrag' : 'Aufträge'}</span></summary>
+                <div class="inhalt">
+                  <ul class="kk-dienste">{#each ds as d (d.kennung)}
+                    <li title="{d.name}: {DIENSTZUSTAND[d.zustand].wort}"><span class="punkt" class:aus={d.zustand !== 'bereit'}></span><span class="name">{d.name}</span><span class="wort">{DIENSTZUSTAND[d.zustand].wort}</span></li>
+                  {/each}</ul>
+                </div>
+              </details>
+              <details class="aufklapp">
+                <summary>Läufer und Last<span class="rechts">{#if k.last.fremd_prozent != null}Fremdlast <b>{komma(k.last.fremd_prozent, 0)} %</b> · {/if}Hintergrund {HINTERGRUNDSTUFE[k.last.stufe].wort.toLowerCase()}</span></summary>
+                <div class="inhalt"><Laeuferlast knoten={k} regelwerk={bild.regelwerk} jetzt={bild.zeit_s} /></div>
+              </details>
+              {#if k.last.gemeldet}
+                <details class="aufklapp">
+                  <summary>Apps des Stellwerks {#if k.last.apps?.teile.length}<b>{k.last.apps.teile.length}</b>{/if}<span class="rechts">{k.last.apps?.gemessen ? gb(k.last.apps.gb) : ''}</span></summary>
+                  <div class="inhalt"><RechnerApps knoten={k} /><DockerRechner knoten={k} regelwerk={bild.regelwerk} /></div>
+                </details>
+              {/if}
+              {#if k.bevorzugt_fuer.length}
+                <details class="aufklapp">
+                  <summary>Bevorzugt für<span class="rechts">{k.bevorzugt_fuer.map((f) => FAEHIGKEIT[f].wort).join(', ')}</span></summary>
+                  <div class="inhalt"><p class="leise klein">Arbeit dieser Fähigkeiten geht zuerst auf diesen Rechner; das Modell wählt immer die App.</p></div>
+                </details>
+              {/if}
+              <details class="aufklapp" open={k.fremde.umgehungen > 0}>
+                <summary>Am Leitstand vorbei<span class="rechts">{#if k.fremde.umgehungen}<span class="zst fehler">{k.fremde.umgehungen} {k.fremde.umgehungen === 1 ? 'Zugriff' : 'Zugriffe'}</span>{:else}nichts{/if}</span></summary>
+                <div class="inhalt"><AmLeitstandVorbei fremde={k.fremde} verbunden={k.agent.verbunden} /></div>
+              </details>
+              <details class="aufklapp">
+                <summary>Maschinenraum<span class="rechts">{k.agent.verbunden ? `Fassung ${k.agent.version ?? '-'}` : 'nicht verbunden'}{k.agent.schluessel ? ' · Schlüssel' : ''}</span></summary>
+                <div class="inhalt"><AgentFeld knoten={k} jetzt={bild.zeit_s} /></div>
+              </details>
+            </div>
             {#if loeschen === k.kennung}
               <div class="bestaetigen"><i class="fa-solid fa-triangle-exclamation"></i><span>{k.name} entfernen? Geht nur, wenn keine Dienste mehr darauf eingerichtet sind.</span>
                 <div class="rechts"><button class="knopf klein ohne" onclick={() => (loeschen = null)}>Abbrechen</button>

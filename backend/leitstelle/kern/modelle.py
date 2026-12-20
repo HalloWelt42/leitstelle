@@ -384,8 +384,15 @@ class Verbund(BaseModel):
     massnahmen: list[Massnahme] = Field(default_factory=list)
     ereignisse: list[str] = Field(default_factory=list)
     prueffenster: Prueffenster | None = None   # Abnahme im Betrieb (LS-20)
+    # Ruhezeit je Modellfamilie, von Hand in der Oberfläche (HELF-521): so lange nach dem letzten Auftrag bleibt es geladen,
+    # statt "Entladen nach" aus dem Regelwerk; etwa länger für den Vektorspeicher, damit eine Suchsitzung ihn nicht dauernd lädt
+    ruhezeiten: dict[str, float] = Field(default_factory=dict)
 
     # ── Nachschlagen ─────────────────────────────────────────────────────
+    def entladen_nach_s(self, m: Modell) -> float:
+        """Ruhezeit eines Modells: die eigene seiner Familie (von Hand), sonst "Entladen nach" aus dem Regelwerk."""
+        return self.ruhezeiten.get(m.familie, self.regelwerk.entladen_nach_s)
+
     def dienste_auf(self, knoten: str) -> list[Dienst]:
         return [d for d in self.dienste.values() if d.knoten == knoten]
 

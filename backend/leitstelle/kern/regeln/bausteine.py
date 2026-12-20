@@ -233,12 +233,13 @@ def einbettung_ruhe(k: Kontext) -> list[Kontext]:
 
 
 @baustein("ohne_auftrag_seit_frist", "ausloeser", "Ohne Auftrag seit der Frist",
-          "Je geladenem Modell oder laufendem Dienst ein Lauf, wenn seit der Frist \"Entladen nach\" (Regelwerk) kein Auftrag mehr darauf lief "
+          "Je geladenem Modell oder laufendem Dienst ein Lauf, wenn seit seiner Ruhezeit (eigene des Modells, sonst \"Entladen nach\" im Regelwerk) kein Auftrag mehr darauf lief "
           "und keiner auf seine Familie wartet. Ausgenommen: Modelle, für die eine Anwendung mehr Zeit beantragt hat, Dienste mit Schutz im Maschinenraum, externe Anbieter und schlafende Rechner.")
 def ohne_auftrag_seit_frist(k: Kontext) -> list[Kontext]:
-    v, frist = k.verbund, k.r.entladen_nach_s
+    v = k.verbund
     aus = []
     for m in sorted(v.modelle.values(), key=lambda x: x.kennung):
+        frist = v.entladen_nach_s(m)
         d = v.dienste[m.dienst]
         kn = v.knoten.get(d.knoten) if d.knoten else None
         if d.extern or kn is None or kn.schlaeft or m.zustand != Modellzustand.GELADEN or m.geschuetzt or v.belegung(m.kennung):

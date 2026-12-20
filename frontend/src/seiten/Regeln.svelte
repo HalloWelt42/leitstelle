@@ -97,15 +97,16 @@
   <div class="rahmen-kopf">
     <div class="seitenkopf">
       <h1>Regeln</h1>
-      <div class="unterzeile">Was die Leitstelle von selbst tut und mit welchen Werten. Jede Änderung wirkt sofort und steht mit altem und neuem Wert im Prüfprotokoll.</div>
-    </div>
-    {#if gruppen.length}
       <div class="kennzahlen">
         <div class="kennzahl"><b>{alleSzenarien.filter((s) => an(s.art)).length}<span class="von">&nbsp;/ {alleSzenarien.length}</span></b><span>Maßnahmen an</span></div>
         <div class="kennzahl" class:wartet={r.automatik !== 'selbst'}><b class="wort">{automatik ? wertText(automatik, r.automatik) : '-'}</b><span>Automatik</span>
           {#if r.automatik !== 'selbst'}<small>{r.automatik === 'aus' ? 'keine Regel greift' : 'nur Vorschläge, nichts geschieht'}</small>{/if}</div>
-        <div class="kennzahl"><b>{gruppen.reduce((s, g) => s + abweichend(g), 0)}</b><span>Von Hand</span><small>abweichend von der Vorgabe</small></div>
+        <div class="kennzahl"><b>{gruppen.reduce((s, g) => s + abweichend(g), 0)}</b><span>von Hand</span><small>abweichend von der Vorgabe</small></div>
       </div>
+      <div class="unterzeile">Was die Leitstelle von selbst tut und mit welchen Werten. Jede Änderung wirkt sofort und steht mit altem und neuem Wert im Prüfprotokoll.</div>
+    </div>
+    {#if gruppen.length}
+      
       <div class="untergruppen" role="tablist">
         {#each gruppen as g (g.gruppe)}
           <button role="tab" aria-selected={gruppe?.gruppe === g.gruppe} class:aktiv={gruppe?.gruppe === g.gruppe} onclick={() => weg.gehe('regeln', g.gruppe, true)}

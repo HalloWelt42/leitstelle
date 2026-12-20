@@ -35,7 +35,7 @@ from ..kern.werte import (WORT, Auftragsart, Auftragszustand, Betriebsmodus, Die
                           Modellzustand, Prioritaet, Zone)
 from ..konfig import Konfig
 from ..ports.ablage.eintraege import (Adapterart, AnwendungEintrag, AuftragEintrag, Ausgang, BetriebEinstellung, Bewegung, DienstEintrag,
-                                      FaehigkeitsprobeEintrag, KnotenEintrag, PruefEintrag, Richtung, Schlafstand, Schritt, SteckbriefEintrag)
+                                      FaehigkeitsprobeEintrag, KnotenEintrag, PruefEintrag, Richtung, RuhezeitEintrag, Schlafstand, Schritt, SteckbriefEintrag)
 from ..ports.agenten import AgentGetrennt, AgentVerbindung, Agentenvermittlung
 from ..ports.ablage.repositorien import Ablage
 from ..ports.dienste import AdapterFabrik, DienstAdapter, DienstFehler, ModellBericht, agent_adresse
@@ -215,6 +215,7 @@ class Betrieb:
             self.anwendung_setzen(a)
         self.aliasse = {a.alias: a.familie for a in await self.ablage.aliasse.alle()}
         self.steckbriefe_hand = {e.familie: e for e in await self.ablage.steckbriefe.alle()}
+        self.verbund.ruhezeiten = await self.ablage.ruhezeiten.alle()
         for p in await self.ablage.proben.alle():
             self.proben.setdefault(p.familie, {})[p.faehigkeit] = p
         self.bildsteckbriefe = await self.ablage.bildsteckbriefe.alle()
@@ -850,6 +851,21 @@ class Betrieb:
             await self.ablage.steckbriefe.loeschen(e.familie)
             self.steckbriefe_hand.pop(e.familie, None)
         await self.ablage.pruefung.anhaengen(PruefEintrag(zeit_s=self.uhr.jetzt(), wer=wer, was="Steckbrief von Hand geändert", gegenstand=e.familie))
+        self.geaendert()
+
+    async def ruhezeit_setzen(self, e: RuhezeitEintrag, wer: str) -> None:
+        """Eigene Ruhezeit einer Modellfamilie (HELF-521); ohne Sekunden gilt wieder "Entladen nach" aus dem Regelwerk."""
+        if not any(m.familie == e.familie for m in self.verbund.modelle.values()):
+            raise Ablehnung("unbekannt", "Dieses Modell gibt es im Verbund nicht.")
+        alt = self.verbund.ruhezeiten.get(e.familie)
+        await self.ablage.ruhezeiten.setzen(e.familie, e.sekunden)
+        if e.sekunden is None:
+            self.verbund.ruhezeiten.pop(e.familie, None)
+        else:
+            self.verbund.ruhezeiten[e.familie] = e.sekunden
+        wort = lambda s: "Vorgabe" if s is None else f"{s:.0f} s"
+        await self.ablage.pruefung.anhaengen(PruefEintrag(zeit_s=self.uhr.jetzt(), wer=wer, was=f"Ruhezeit {wort(alt)} -> {wort(e.sekunden)}",
+                                                          gegenstand=e.familie))
         self.geaendert()
 
     # ── Bilddienste: Ablauf und Bild-Steckbrief (PROTOKOLL 4.8, 6.1) ─────

@@ -258,6 +258,8 @@ class ModellSicht(BaseModel):
     sperre: str | None                 # vom Dienst gesperrt (Speicherabbruch im Maschinenraum): der Grund
     fehlt: str | None = None           # das Modell fehlt beim Dienst (Modellprüfung im Maschinenraum): der Grund; für Apps unsichtbar
     zu_gross: str | None = None        # größer als das Budget seines Rechners: wird dort nie geladen, mit Grund (LS-38)
+    ruhezeit_s: float = 60.0           # so lange nach dem letzten Auftrag bleibt es geladen (eigene oder "Entladen nach", HELF-521)
+    ruhezeit_eigen: bool = False       # von Hand für dieses Modell gesetzt, sonst die Vorgabe des Regelwerks
 
 
 class AuftragSicht(BaseModel):
@@ -377,7 +379,7 @@ def lagebild(b: Betrieb) -> Lagebild:
                            auftraege_aktiv=m.auftraege_aktiv, belegt=len(v.belegung(m.kennung)), plaetze=v.plaetze(m), nutzung=v.nutzung(m.dienst, m.familie),
                            gehalten_von=w.titel if (w := v.arbeit_haelt(m.kennung)) else None, steckbrief=b.steckbrief(m), instanzen_hoechstens=m.instanzen_hoechstens, zusatz=m.zusatz,
                            ladesperre_bis_s=m.ladesperre_bis_s, ladesperre_grund=m.ladesperre_grund, sperre=m.sperre, fehlt=m.fehlt,
-                           zu_gross=zu_gross(v, m))
+                           zu_gross=zu_gross(v, m), ruhezeit_s=v.entladen_nach_s(m), ruhezeit_eigen=m.familie in v.ruhezeiten)
                for m in sorted(v.modelle.values(), key=lambda x: (x.dienst, -x.gb))]
     auftraege = []
     for a in sorted(v.auftraege.values(), key=lambda x: x.eingang_s):

@@ -22,6 +22,7 @@ from .tabellen import (
     BildablageTabelle,
     BildsteckbriefTabelle,
     FaehigkeitsprobeTabelle,
+    RuhezeitTabelle,
     SteckbriefTabelle,
     DienstTabelle,
     EinstellungTabelle,
@@ -141,6 +142,24 @@ class SteckbriefAblage:
     async def loeschen(self, familie: str) -> None:
         async with self.db.sitzung() as s, s.begin():
             await s.execute(delete(SteckbriefTabelle).where(SteckbriefTabelle.familie == familie))
+
+
+class RuhezeitAblage:
+    """Eigene Ruhezeiten je Modellfamilie (HELF-521)."""
+
+    def __init__(self, db: Datenbank) -> None:
+        self.db = db
+
+    async def alle(self) -> dict[str, float]:
+        async with self.db.sitzung() as s:
+            return {z.familie: z.sekunden for z in (await s.scalars(select(RuhezeitTabelle))).all()}
+
+    async def setzen(self, familie: str, sekunden: float | None) -> None:
+        async with self.db.sitzung() as s, s.begin():
+            if sekunden is None:
+                await s.execute(delete(RuhezeitTabelle).where(RuhezeitTabelle.familie == familie))
+            else:
+                await s.merge(RuhezeitTabelle(familie=familie, sekunden=sekunden))
 
 
 class ProbenAblage:
@@ -403,6 +422,7 @@ class Ablage:
         self.pruefung = PruefAblage(db)
         self.bewegungen = BewegungsAblage(db)
         self.steckbriefe = SteckbriefAblage(db)
+        self.ruhezeiten = RuhezeitAblage(db)
         self.proben = ProbenAblage(db)
         self.bildsteckbriefe = BildsteckbriefAblage(db)
         self.bildablage = BildablageAblage(db)

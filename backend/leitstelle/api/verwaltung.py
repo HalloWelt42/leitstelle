@@ -14,7 +14,7 @@ from ..fach.fehler import Ablehnung
 from ..fach.lagebild import lagebild
 from ..fach.verzeichnis import AnwendungDaten, DienstAenderung, DienstDaten, KnotenDaten
 from ..kern.werte import Auftragszustand, Betriebsmodus
-from ..ports.ablage.eintraege import SteckbriefEintrag
+from ..ports.ablage.eintraege import RuhezeitEintrag, SteckbriefEintrag
 from .gemeinsam import ablehnung_als_fehler, betrieb, geschrieben, nur_heimnetz, verzeichnis, wer
 
 router = APIRouter(prefix="/api", dependencies=[Depends(nur_heimnetz)])
@@ -159,6 +159,13 @@ async def regelwerk_aendern(daten: regelwerk.RegelwerkAenderung, request: Reques
 async def steckbrief_setzen(daten: SteckbriefEintrag, request: Request):
     """Von Hand, was der Dienst nicht selbst sagt; geht seiner Auskunft vor. Alles leer entfernt den Eintrag."""
     await _fachlich(betrieb(request).steckbrief_setzen(daten, wer(request)))
+    return daten
+
+
+@router.put("/ruhezeiten")
+async def ruhezeit_setzen(daten: RuhezeitEintrag, request: Request):
+    """Eigene Ruhezeit einer Modellfamilie (HELF-521); `sekunden` leer: wieder "Entladen nach" aus dem Regelwerk."""
+    await _fachlich(betrieb(request).ruhezeit_setzen(daten, wer(request)))
     return daten
 
 

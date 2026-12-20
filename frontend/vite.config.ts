@@ -17,10 +17,11 @@ export default defineConfig({
     port: 5530,
     strictPort: true,
     proxy: {
-      '/api/kanal': { target: kern, ws: true },
-      '/api': kern,
-      '/v1': kern,
-      '/gesundheit': kern,
+      // changeOrigin: gegen die Leitstelle am Pi (LEITSTELLE_KERN=https://...) prüft TLS ihren Namen, nicht localhost
+      '/api/kanal': { target: kern, ws: true, changeOrigin: true },
+      '/api': { target: kern, changeOrigin: true },
+      '/v1': { target: kern, changeOrigin: true },
+      '/gesundheit': { target: kern, changeOrigin: true },
     },
   },
   build: { outDir: 'dist', emptyOutDir: true, chunkSizeWarningLimit: 900 },

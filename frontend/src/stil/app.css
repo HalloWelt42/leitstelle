@@ -5,6 +5,7 @@
  * Schriften und Größen nur über Marken (Prüfung des Appkerns im Git-Haken).
  */
 @import './seiten.css';
+@import './dicht.css';
 
 /* Kurzzweck neben dem Namen in der Kopfzeile (Name und Zweck aus marke.ts); in schmalen Fenstern weicht er mit dem Namen */
 .marke-zweck { font-weight: 500; font-size: var(--gross); letter-spacing: 0; color: var(--text-2); white-space: nowrap; }
@@ -24,15 +25,6 @@
 
 /* Seiteninhalt füllt den Rahmen: fester Kopf, eigenes Rollfeld */
 .seiteninhalt { flex: 1; min-height: 0; display: flex; flex-direction: column; }
-
-/* Speicherbalken mit Budgetmarke (aus dem Entwurf der Modellseite, hier für alle Seiten) */
-.sp-rahmen { position: relative; }
-.sp-rahmen.mit-marke { padding-top: 26px; }
-.budgetmarke { position: absolute; top: 22px; bottom: -5px; width: 2px; background: var(--akzent-flaeche); transform: translateX(-1px); }
-.budgetmarke > span { position: absolute; right: 8px; top: -24px; white-space: nowrap; font-size: var(--marke); font-weight: 700;
-                      letter-spacing: 0.04em; color: var(--akzent); }
-.speicher .laedt { opacity: 0.55; }
-.speicher .apps { background: var(--sand); opacity: 0.7; }   /* Apps des Stellwerks: Teil von System, kein KI-Dienst */
 
 /* Rückmeldungen gestapelt unten rechts */
 .rueckmeldungen { position: fixed; right: var(--a5); bottom: calc(var(--fuss-hoehe) + var(--a4)); z-index: 40;

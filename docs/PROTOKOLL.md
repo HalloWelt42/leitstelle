@@ -290,6 +290,7 @@ Anwendung: sie nennt das gewünschte als `model` (bei externen zusätzlich mit E
 | bild_freistellen | `bild_url` | `datei_url` |
 | musik | `prompt`, `dauer_s`, `parameter` | `datei_url` |
 | werkzeug | `name`, `argumente` | `ergebnis` (frei) |
+| vektorsuche | Dienst `vektorspeicher` unter `/v1/dienste/vektorspeicher/<pfad>`: die Schnittstelle des Vektorspeichers unverändert (Sammlungen, Suche, Punkte), dessen Schlüssel im Kopf `api-key` | wie der Vektorspeicher antwortet; der erste Aufruf nach der Ruhezeit wartet, bis er geladen ist (HELF-521) |
 
 Dateien: Upload über `POST /api/dateien` (multipart) liefert eine `datei_url`, die 24 Stunden gilt;
 Ergebnisse liegen ebenso unter `/api/dateien/<kennung>`. Anwendungen im selben Netz dürfen auch

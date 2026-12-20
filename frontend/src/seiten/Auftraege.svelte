@@ -117,6 +117,9 @@
   function waehlen(k: string) {
     weg.gehe('auftraege', k, true);
   }
+
+  // Titel ohne den Namen der Anwendung davor: der steht klein daneben
+  const ohneApp = (titel: string, app: string) => { const n = anwendung(app); return titel.startsWith(`${n}: `) ? titel.slice(n.length + 2) : titel; };
 </script>
 
 {#snippet zeile(a: AuftragSicht | AuftragEintrag, offen: boolean)}
@@ -126,24 +129,20 @@
   <div class="auftrag" class:gewaehlt={weg.teil === a.kennung} style="--f:{f.farbe}" role="button" tabindex="0"
        onclick={() => waehlen(a.kennung)} onkeydown={(e) => e.key === 'Enter' && waehlen(a.kennung)}>
     <div class="symbol" title={f.wort}><i class="fa-solid {f.symbol}"></i></div>
-    <div style="min-width:0">
-      <div class="titel">{a.titel || f.wort}{#if 'wichtig' in a && a.wichtig}<span class="einordnung" title="Vom Nutzer in der App als wichtig markiert: geht allem vor (LS-23)"><i class="fa-solid fa-star"></i> wichtig</span>{/if}{#if 'art' in a && a.art === 'masse'}<span class="einordnung" title="Teil einer Massenaufgabe: kommt nach Einzelarbeit und rechnet nur auf einem ruhigen Mac (LS-24)"><i class="fa-solid fa-layer-group"></i> Masse</span>{/if}</div>
-      <div class="zweit"><span class="app">{anwendung(a.anwendung)}</span>{#if modell}<span>{modell}{a.knoten ? ` · ${knotenName(a.knoten)}` : a.extern ? ' · Extern' : ''}</span>{/if}
-        <Zustand art="auftrag" wert={a.zustand} dreht /></div>
-      {#if laeuft}<div class="balken lebt unbestimmt"><b></b></div>
-      {:else if a.zustand === 'fertig'}<div class="balken fertig"><b style="width:100%"></b></div>
-      {:else if a.zustand === 'fehlgeschlagen' || a.zustand === 'abgelehnt'}<div class="balken fehler"><b style="width:100%"></b></div>{/if}
-      {#if !laeuft && a.begruendung}<div class="grund" title={a.begruendung}>{a.begruendung}</div>{/if}
-    </div>
-    <div class="rest">{laeuft ? 'Seit' : offen ? 'Wartet' : 'Dauer'}<b>{laeuft ? dauer(jetzt - (a.start_s ?? jetzt)) : offen ? dauer(jetzt - a.eingang_s)
+    <div class="haupt"><span class="titel">{ohneApp(a.titel, a.anwendung) || f.wort}</span><span class="app">{anwendung(a.anwendung)}</span>{#if 'wichtig' in a && a.wichtig}<span class="einordnung" title="Vom Nutzer in der App als wichtig markiert: geht allem vor (LS-23)"><i class="fa-solid fa-star"></i> wichtig</span>{/if}{#if 'art' in a && a.art === 'masse'}<span class="einordnung" title="Teil einer Massenaufgabe: kommt nach Einzelarbeit und rechnet nur auf einem ruhigen Mac (LS-24)"><i class="fa-solid fa-layer-group"></i> Masse</span>{/if}</div>
+    <div class="wo">{modell ?? ''}{#if a.knoten}<span class="leise"> · {knotenName(a.knoten)}</span>{:else if a.extern}<span class="leise"> · Extern</span>{/if}</div>
+    <div class="stand"><Zustand art="auftrag" wert={a.zustand} dreht />{#if !laeuft && a.begruendung}<span class="grund" title={a.begruendung}>{a.begruendung}</span>{/if}</div>
+    <div class="rest" title={laeuft ? 'Rechnet seit' : offen ? 'Wartet seit' : 'Rechenzeit'}><b>{laeuft ? dauer(jetzt - (a.start_s ?? jetzt)) : offen ? dauer(jetzt - a.eingang_s)
       : 'ende_s' in a && a.ende_s && a.start_s ? dauer(a.ende_s - a.start_s) : '-'}</b></div>
+    {#if laeuft}<div class="balken lebt unbestimmt unterkante"><b></b></div>
+    {:else if a.zustand === 'fehlgeschlagen' || a.zustand === 'abgelehnt'}<div class="balken fehler unterkante"><b style="width:100%"></b></div>{/if}
     <div class="prio {PRIORITAET[a.prioritaet].klasse}" title="Priorität {PRIORITAET[a.prioritaet].wort}">{PRIORITAET[a.prioritaet].wort}</div>
     <div class="knoepfe">
       {#if offen}
         <button class="knopf ohne symbol klein gefahr" onclick={(e) => { e.stopPropagation(); stoppen = a as AuftragSicht; }}
                 title={laeuft ? 'Stoppen: auslaufen lassen oder sofort abbrechen' : 'Verwerfen: die Anwendung bekommt eine Abbruchnachricht'}>
           <i class="fa-solid {laeuft ? 'fa-stop' : 'fa-xmark'}"></i></button>
-      {:else}<span style="width:36px;display:inline-block"></span>{/if}
+      {/if}
     </div>
   </div>
 {/snippet}
@@ -151,16 +150,17 @@
 <div class="seiteninhalt seite-auftraege">
   <div class="rahmen-kopf">
     <div class="seitenkopf">
-      <h1>Aufträge</h1><span class="zahl">{bild.auftraege.length}</span>
-    </div>
-    <div class="kennzahlen">
-      <div class="kennzahl laeuft"><b>{laufend.length}</b><span>Läuft</span></div>
-      <div class="kennzahl wartet"><b>{wartend.length}</b><span>Wartet</span></div>
-      <div class="kennzahl erfolg"><b>{kennzahlen?.fertig ?? '-'}</b><span>Heute fertig</span>
+      <h1>Aufträge</h1>
+      <div class="kennzahlen">
+      <div class="kennzahl laeuft"><b>{laufend.length}</b><span>laufen</span></div>
+      <div class="kennzahl wartet"><b>{wartend.length}</b><span>warten</span></div>
+      <div class="kennzahl erfolg"><b>{kennzahlen?.fertig ?? '-'}</b><span>heute fertig</span>
         {#if kennzahlen?.erstes_stueck_mittel_s != null}<small>erstes Stück im Mittel {dauer(kennzahlen.erstes_stueck_mittel_s)}</small>{/if}</div>
       <div class="kennzahl fehler"><b>{kennzahlen?.fehler ?? '-'}</b><span>Fehler heute</span></div>
-      <div class="kennzahl"><b>{kennzahlen?.abgebrochen ?? '-'}</b><span>Abgebrochen heute</span></div>
+      <div class="kennzahl"><b>{kennzahlen?.abgebrochen ?? '-'}</b><span>abgebrochen heute</span></div>
     </div>
+    </div>
+    
     <div class="reiterleiste">
       <div class="reiter">
         <button class:aktiv={reiter === 'offen'} onclick={() => (reiter = 'offen')}><i class="fa-solid fa-circle-play"></i> Offen <span class="zaehler">{bild.auftraege.length}</span></button>
@@ -181,7 +181,7 @@
     </div>
   </div>
 
-  <div class="spalten breit-rechts">
+  <div class="spalten breit-rechts" class:ohne-auswahl={!einzel}>
     <div class="rollfeld" bind:this={rollElement}>
       {#if reiter === 'offen'}
         {#if laufend.length}<div class="gruppe"><span class="etikett">Läuft</span><span class="zaehler">{laufend.length}</span></div>
@@ -199,7 +199,7 @@
       {/if}
     </div>
 
-    <div class="rollfeld">
+    <div class="rollfeld" class:verborgen={!einzel}>
       {#if einzel}
         <div class="karte einzel">
           <h2>{einzel.titel || FAEHIGKEIT[einzel.faehigkeit].wort}<Zustand art="auftrag" wert={einzel.zustand} dreht /></h2>
@@ -240,8 +240,6 @@
             {/each}
           </div>
         </div>
-      {:else}
-        <div class="leer"><i class="fa-solid fa-hand-pointer"></i><h2>Auftrag wählen</h2><p>Links einen Auftrag anklicken: Prozesskette, Zuteilung, Messwerte und Zeitleiste erscheinen hier.</p></div>
       {/if}
     </div>
   </div>

@@ -145,3 +145,28 @@ def test_gehaltenes_weicht_wenn_ein_auftrag_den_platz_braucht():
     m = w.verbund.modelle["bge@128"]
     assert m.gehalten(w.verbund.zeit_s)
     assert entladbar(w.verbund, m, w.verbund.zeit_s, nur_leerlauf=False, anforderung=True)[0]
+
+
+def test_s67b_eigene_ruhezeit_des_modells_geht_der_vorgabe_vor():
+    """HELF-521: eine eigene Ruhezeit (etwa für den Vektorspeicher) hält das Modell über "Entladen nach" hinaus und gibt es
+    danach frei; andere Modelle bleiben bei der Vorgabe."""
+    w = welt_mit(leerlauf_entladen=True)
+    familie = w.verbund.modelle["bge@128"].familie
+    w.verbund.ruhezeiten[familie] = 300.0
+    _genutzt(w, "bge@128")
+    w.laufen(120)
+    assert w.verbund.modelle["bge@128"].zustand == Modellzustand.GELADEN, "60 s Vorgabe gilt nicht"
+    w.laufen(200)
+    assert w.verbund.modelle["bge@128"].zustand == Modellzustand.FREI, "nach 300 s freigegeben"
+
+
+def test_s67c_ruhezeit_wirkt_auch_beim_freigeben_fuer_einen_wartenden():
+    """Der Speicherplaner sieht dieselbe Ruhezeit: im Leerlauf darf ein Modell erst nach seiner eigenen Ruhezeit weichen."""
+    from leitstelle.kern.speicherplaner import entladbar
+    w = welt_mit(leerlauf_entladen=False)
+    m = w.verbund.modelle["bge@128"]
+    _genutzt(w, "bge@128", vor_s=120)
+    assert entladbar(w.verbund, m, w.verbund.zeit_s, nur_leerlauf=True)[0]
+    w.verbund.ruhezeiten[m.familie] = 600.0
+    darf, grund = entladbar(w.verbund, m, w.verbund.zeit_s, nur_leerlauf=True)
+    assert not darf and "Frist 600 s" in grund

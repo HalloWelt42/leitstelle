@@ -1,0 +1,161 @@
+/*
+ * Aufgeräumte, dichte Darstellung für alle Seiten (HELF-521, Entwurf 01 "aufgeräumt"): Kennzahlen als eine Zeile neben
+ * dem Seitentitel, Blöcke mit Kopf, Speicher je Rechner, dichte Listen mit einer Zeile je Eintrag und aufklappbaren
+ * Einzelheiten. Nur Marken des Appkerns.
+ */
+
+/* Seitenkopf: Titel und Kennzahlen in einer Zeile statt Kacheln */
+.rahmen-kopf { padding: var(--a4) var(--a6) var(--a2); }
+.rahmen-kopf .seitenkopf { align-items: center; margin-bottom: var(--a3); gap: var(--a3) var(--a5); }
+.seitenkopf .kennzahlen { gap: var(--a1) var(--a5); align-items: baseline; }
+.kennzahlen .kennzahl { min-width: 0; padding: 0; background: none; border-radius: 0; display: inline-flex; align-items: baseline; gap: 5px; }
+.kennzahlen .kennzahl b { display: inline; font-size: var(--titel); line-height: 1.2; }
+.kennzahlen .kennzahl span { font-size: var(--klein); font-weight: 500; letter-spacing: 0; text-transform: none; color: var(--text-2); }
+.kennzahlen .kennzahl small { display: inline; font-size: var(--klein); margin: 0; color: var(--text-3); }
+.kennzahlen .kennzahl small::before { content: "· "; }
+
+/* Block: Fläche mit Kopfzeile (Etikett links, Angaben rechts) */
+.block { background: var(--flaeche); border-radius: var(--r3); min-width: 0; }
+.block + .block { margin-top: var(--a4); }
+.blockkopf { display: flex; align-items: center; gap: var(--a3); padding: var(--a3) var(--a4) var(--a2); flex-wrap: wrap; }
+.blockkopf h2 { margin: 0; font-size: var(--klein); text-transform: uppercase; letter-spacing: 0.06em; color: var(--text-2); font-weight: 700; }
+.blockkopf h2 i { color: var(--text-3); margin-right: 6px; }
+.blockkopf .rechts { margin-left: auto; display: flex; gap: var(--a2); align-items: center; font-size: var(--klein); color: var(--text-2); flex-wrap: wrap; }
+.blockkopf .suche { height: 30px; width: min(260px, 100%); }
+.block > .filter { padding: var(--a3) var(--a4); margin: 0; background: none; border-radius: 0; }
+.blockkopf .filter { padding: 0; margin: 0; background: none; }
+.block > .satz, .block > .inhalt { padding: var(--a3) var(--a4); }
+
+/* Speicher je Rechner: Gesamt, frei, wer wie viel belegt */
+.speicherliste { padding: var(--a2) var(--a4) var(--a3); display: flex; flex-direction: column; gap: var(--a3); }
+.sl { display: grid; grid-template-columns: minmax(150px, 190px) minmax(0, 1fr) minmax(130px, 200px); gap: var(--a4); align-items: center; }
+.sl .wer b { display: block; font-weight: 600; }
+.sl .wer > span { font-size: var(--klein); color: var(--text-2); }
+.sl .frei { text-align: right; }
+.sl .frei b { font-family: var(--schrift-zahl); font-size: var(--titel); color: var(--gut); font-weight: 600; }
+.sl .frei em { font-style: normal; color: var(--text-2); }
+.sl .frei > span { display: block; font-size: var(--klein); color: var(--text-2); }
+.sl .frei.warn > span { color: var(--warn); font-weight: 600; }
+.sp-balken { position: relative; height: 18px; background: var(--mulde); border-radius: var(--r2); display: flex; gap: 2px; }
+.sp-balken.mit-marke { margin-top: 18px; }
+.sp-balken > span:not(.budget) { height: 100%; flex: none; }
+.sp-balken > span:first-child { border-radius: var(--r2) 0 0 var(--r2); }
+.b-modelle { background: var(--himmel); }
+.b-vektor { background: var(--petrol); }
+.b-apps { background: var(--sand); opacity: 0.8; }
+.b-system { background: var(--stahl); opacity: 0.75; }
+.sp-balken .budget { position: absolute; top: -5px; bottom: -5px; width: 2px; background: var(--akzent-flaeche); transform: translateX(-1px); }
+.sp-balken .budget::after { content: attr(data-wert); position: absolute; top: -18px; right: 6px; font-size: var(--marke); font-weight: 700;
+                         color: var(--akzent); white-space: nowrap; font-family: var(--schrift-zahl); }
+.legende { display: flex; flex-wrap: wrap; gap: 2px var(--a4); font-size: var(--klein); color: var(--text-2); margin-top: 6px; }
+.legende i { font-size: 10px; margin-right: 5px; }
+.legende b { font-family: var(--schrift-zahl); color: var(--text); font-weight: 600; margin-left: 4px; }
+.c-modelle { color: var(--himmel); } .c-vektor { color: var(--petrol); } .c-apps { color: var(--sand); } .c-system { color: var(--stahl); }
+.speicherliste.eng .sl { grid-template-columns: minmax(0, 1fr) auto; row-gap: var(--a2); }
+.speicherliste.eng .sl > div:nth-child(2) { grid-column: 1 / -1; grid-row: 2; }
+@media (max-width: 1100px) { .speicherliste .sl { grid-template-columns: minmax(0, 1fr) auto; } .speicherliste .sl > div:nth-child(2) { grid-column: 1 / -1; grid-row: 2; } }
+
+/* Linien nur, wo sie etwas trennen, das Abstand und Fläche nicht schon trennen (HELF-521): unter dem Tabellenkopf
+   eine leise, zwischen den Zeilen keine; beim Überfahren hebt sich die Zeile ab. Gilt auch für die Tabellen des Leitstands. */
+.tabelle td { border-top: 0; }
+.tabelle tr:not(:has(> td[colspan])):hover td, .dicht tbody tr:not(.gruppe, .detail):hover td { background: var(--karte); }
+.dicht tbody td:first-child, .tabelle tbody td:first-child { border-radius: var(--r2) 0 0 var(--r2); }
+.dicht tbody td:last-child, .tabelle tbody td:last-child { border-radius: 0 var(--r2) var(--r2) 0; }
+
+/* Dichte Liste: eine Zeile je Eintrag, Gruppenzeilen je Rechner, aufklappbare Einzelheiten */
+.dicht { width: 100%; border-collapse: separate; border-spacing: 0; font-size: var(--gross); }
+.dicht th { position: sticky; top: 0; z-index: 1; background: var(--flaeche); text-align: left; font-size: var(--marke); text-transform: uppercase; letter-spacing: 0.06em; color: var(--text-3); font-weight: 700;
+            padding: 8px var(--a3); border-bottom: 1px solid color-mix(in srgb, var(--rand) 60%, transparent); white-space: nowrap; }
+.dicht td { padding: 6px var(--a3); height: 42px; vertical-align: middle; }
+.dicht td.eng, .dicht th.eng { width: 1%; white-space: nowrap; }
+.dicht td.r, .dicht th.r { text-align: right; white-space: nowrap; }
+.dicht tbody tr.eintrag { cursor: pointer; }
+.dicht tbody tr.eintrag:hover td { background: var(--karte); }
+.dicht tr.gruppe td { height: 34px; background: var(--bereich); font-size: var(--klein); color: var(--text-2); cursor: default; }
+.dicht tr.gruppe td b { color: var(--text); font-weight: 700; margin-right: var(--a2); }
+.dicht tr.offen td { background: var(--karte); }
+.dicht tr.detail td { background: var(--karte); height: auto; padding: 4px var(--a3) var(--a4) 42px; white-space: normal; }
+.dicht i.pfeil { color: var(--text-3); width: 14px; text-align: center; font-size: 12px; padding-right: 0; }
+.dicht .n { font-weight: 600; }
+.dicht a.n { color: var(--text); text-decoration: none; }
+.dicht a.n:hover { color: var(--akzent, var(--himmel)); }
+.dicht .neben { font-size: var(--klein); color: var(--text-3); margin-left: 6px; font-weight: 400; }
+.dicht .unter { font-size: var(--klein); color: var(--text-3); }
+.dicht .knopf { white-space: nowrap; }
+/* Knöpfe am Zeilenende: gleich breit, damit sie bündig untereinanderstehen */
+.dicht td.tun-spalte { width: 1%; text-align: right; white-space: nowrap; }
+.dicht td.tun-spalte .knopf.klein:not(.symbol) { min-width: 7.5em; justify-content: center; }
+.dicht td.tun-spalte > .unter { display: inline-block; min-width: 7.5em; text-align: center; }
+.dicht td.kein-umbruch { white-space: nowrap; }
+.dicht .mit-symbol { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.fs i { font-size: 12px; }
+.symbole { display: inline-flex; gap: 6px; flex-wrap: wrap; }
+.fs { width: 26px; height: 24px; border-radius: var(--r1); display: inline-grid; place-items: center;
+      background: color-mix(in srgb, var(--fs-farbe) 22%, transparent); color: var(--fs-farbe); }
+.zst { display: inline-flex; align-items: center; gap: 7px; font-size: var(--klein); white-space: nowrap; }
+.zst::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: currentColor; flex: none; }
+.zst.laeuft { color: var(--akzent); font-weight: 600; }
+.zst.fertig { color: var(--gut); }
+.zst.wartet { color: var(--info); }
+.zst.aus { color: var(--text-3); }
+.zst.fehler { color: var(--gefahr); font-weight: 600; }
+.zst.pausiert { color: var(--honig); }
+.mini { display: inline-block; width: 64px; height: 6px; background: var(--mulde); border-radius: 3px; vertical-align: middle; margin-left: 8px; overflow: hidden; }
+.mini > span { display: block; height: 100%; background: var(--text-3); }
+.detailraster { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: var(--a3) var(--a5); font-size: var(--klein); }
+.detailraster .et { display: block; font-size: var(--marke); text-transform: uppercase; letter-spacing: 0.06em; color: var(--text-3); font-weight: 700; margin-bottom: 3px; }
+.detailraster .eingabe.kurz { width: 6em; height: 30px; }
+.detail .tun { display: flex; gap: var(--a2); flex-wrap: wrap; margin-top: var(--a3); }
+.stichwort { display: inline-flex; align-items: center; height: 22px; padding: 0 8px; border-radius: var(--r2); background: var(--karte-2); color: var(--text-2);
+         font-size: var(--marke); margin: 2px 4px 2px 0; }
+
+/* Aufklappbare Abschnitte in Karten (Knoten): Kopfzeile mit Kurzwert rechts */
+details.aufklapp { margin-top: var(--a1); }
+details.aufklapp > summary { display: flex; align-items: center; gap: var(--a2); padding: 10px var(--a4); font-size: var(--klein); color: var(--text-2); cursor: pointer; list-style: none; }
+details.aufklapp > summary::-webkit-details-marker { display: none; }
+/* Ausnahme: der Pfeil ist ein Zeichen der Symbolschrift, kein Lesetext */
+details.aufklapp > summary::before { content: "\f054"; font-family: "Font Awesome 7 Free", "Font Awesome 6 Free"; font-weight: 900; font-size: 10px; width: 12px; color: var(--text-3); transition: transform 0.15s; }
+details.aufklapp[open] > summary::before { transform: rotate(90deg); }
+details.aufklapp > summary b { color: var(--text); font-weight: 600; }
+details.aufklapp > summary .rechts { margin-left: auto; text-align: right; }
+details.aufklapp > .inhalt { padding: 0 var(--a4) var(--a3); }
+
+/* Messwerte als Zahlen statt Ringe */
+.werte { display: grid; grid-template-columns: repeat(auto-fill, minmax(100px, 1fr)); gap: var(--a3) var(--a4); }
+.werte .wert { min-width: 0; }
+.werte .wert span { display: block; font-size: var(--marke); text-transform: uppercase; letter-spacing: 0.05em; color: var(--text-3); font-weight: 700; }
+.werte .wert b { font-family: var(--schrift-zahl); font-size: var(--titel); font-weight: 600; }
+.werte .wert b.warn { color: var(--warn); }
+.werte .wert b.gefahr { color: var(--gefahr); }
+.werte .wert small { color: var(--text-3); font-size: var(--marke); margin-left: 4px; }
+
+/* Bei großer Schrift dürfen Zeilen umbrechen, statt Knöpfe abzuschneiden */
+:root[data-schrift="gross"] .dicht td { white-space: normal; }
+:root[data-schrift="gross"] .sl { grid-template-columns: minmax(0, 1fr) auto; }
+:root[data-schrift="gross"] .sl > div:nth-child(2) { grid-column: 1 / -1; grid-row: 2; }
+
+/* Liste und Einzelheiten nebeneinander nur mit Auswahl; ohne Auswahl nutzt die Liste die volle Breite (kein leeres "links wählen") */
+.spalten.ohne-auswahl { grid-template-columns: minmax(0, 1fr); }
+.spalten > .verborgen { display: none; }
+
+/* Aufträge: eine Zeile je Auftrag mit festen Spalten; der Laufbalken liegt dünn an der Unterkante */
+.seite-auftraege .auftrag { position: relative; grid-template-columns: 28px minmax(0, 1.4fr) minmax(0, 0.8fr) minmax(0, 1.3fr) 84px 96px 36px;
+                            min-height: 46px; padding-block: 6px; border-radius: var(--r2); }
+.seite-auftraege .auftrag .symbol { width: 26px; height: 24px; }
+.seite-auftraege .auftrag .symbol i { font-size: 12px; }
+.seite-auftraege .auftrag .haupt { display: flex; align-items: baseline; gap: 8px; min-width: 0; white-space: nowrap; }
+.seite-auftraege .auftrag .haupt .titel { min-width: 0; flex: 0 1 auto; }
+.seite-auftraege .auftrag .haupt .app { color: var(--text-3); font-size: var(--klein); overflow: hidden; text-overflow: ellipsis; }
+.seite-auftraege .auftrag .haupt .einordnung { margin-left: 0; flex: none; }
+.seite-auftraege .auftrag .wo { font-size: var(--klein); color: var(--text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.seite-auftraege .auftrag .stand { display: flex; align-items: center; gap: var(--a2); min-width: 0; }
+.seite-auftraege .auftrag .stand .grund { margin: 0; min-width: 0; }
+.seite-auftraege .auftrag .rest b { display: inline; }
+.seite-auftraege .auftrag .knoepfe { justify-content: flex-end; }
+.seite-auftraege .auftrag .unterkante { position: absolute; left: 46px; right: 12px; bottom: 2px; height: 2px; margin: 0; }
+.spalten:not(.ohne-auswahl) .auftrag { grid-template-columns: 28px minmax(0, 1fr) 84px 36px; }
+.spalten:not(.ohne-auswahl) .auftrag :is(.wo, .stand, .prio) { display: none; }
+@media (max-width: 1100px) {
+  .seite-auftraege .auftrag { grid-template-columns: 28px minmax(0, 1fr) 84px 36px; }
+  .seite-auftraege .auftrag :is(.wo, .stand, .prio) { display: none; }
+}
