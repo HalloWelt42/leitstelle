@@ -45,7 +45,7 @@ class AgentDienste:
         if v is None:
             return Dienstbericht(erreichbar=False, meldung="Maschinenraum nicht verbunden")
         modelle = [ModellBericht(schluessel=p.kennung, name=p.name, aufgabe=p.aufgabe, faehigkeiten=set(p.faehigkeiten), gb=p.bedarf_gb, gb_jetzt=p.gb_jetzt,
-                                 parameter_mrd=None, schutz=not p.anhalten_erlaubt, aktiv=p.aktiv, plaetze=p.plaetze, selbstauskunft=p.selbstauskunft, familie=p.instanz_von, instanzen_hoechstens=p.instanzen,
+                                 parameter_mrd=None, schutz=not p.anhalten_erlaubt, aktiv=p.aktiv, plaetze=p.plaetze, plaetze_je_anwendung=p.plaetze_je_anwendung, selbstauskunft=p.selbstauskunft, familie=p.instanz_von, instanzen_hoechstens=p.instanzen,
                                  geladen=p.zustand in IM_SPEICHER, instanzen=[p.kennung] if p.zustand in IM_SPEICHER else [], sperre=p.sperre,
                                  fehlt=(p.modell.grund or "Modell fehlt") if p.modell.stand == Modellstand.FEHLT else None)
                    for p in v.dienste.dienste]

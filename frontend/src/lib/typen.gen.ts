@@ -38,7 +38,8 @@ export type Faehigkeit =
   | 'musik'
   | 'werkzeug'
   | 'ton'
-  | 'vektorsuche';
+  | 'vektorsuche'
+  | 'medien';
 export type Prioritaet = 0 | 1 | 2 | 3;
 /**
  * This interface was referenced by `Leitstelle`'s JSON-Schema
@@ -937,6 +938,7 @@ export interface ModellBericht {
   geladen: boolean;
   instanzen: string[];
   plaetze: number | null;
+  plaetze_je_anwendung: number | null;
   kontext: number | null;
   einbettung: boolean;
   gb_jetzt: number | null;

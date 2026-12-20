@@ -291,6 +291,7 @@ Anwendung: sie nennt das gewünschte als `model` (bei externen zusätzlich mit E
 | musik | `prompt`, `dauer_s`, `parameter` | `datei_url` |
 | werkzeug | `name`, `argumente` | `ergebnis` (frei) |
 | vektorsuche | Dienst `vektorspeicher` unter `/v1/dienste/vektorspeicher/<pfad>`: die Schnittstelle des Vektorspeichers unverändert (Sammlungen, Suche, Punkte), dessen Schlüssel im Kopf `api-key` | wie der Vektorspeicher antwortet; der erste Aufruf nach der Ruhezeit wartet, bis er geladen ist (HELF-521) |
+| medien | Dienst `ffmpeg` unter `/v1/dienste/ffmpeg/ffmpeg/auftrag`: JSON mit `eingaben` (Name zu http(s)-Adresse, ffmpeg auf dem Mac liest selbst), `ausgaben` (Name zu Endung), `argumente` (alles hinter ffmpeg, unverändert durchgereicht, `{name}` als Platzhalter), optional `dauer_s`. Vorher `GET /v1/dienste`: ist `ffmpeg` dort nicht `bereit`, rechnet die App mit ihrem eigenen ffmpeg | Strom aus JSON-Zeilen `start`, `fortschritt` (Zeit, Anteil, Tempo, Restzeit), `fertig` (Ausgaben, Protokoll) oder `fehler`; Ausgabe abholen mit `GET .../ffmpeg/ergebnis/<auftrag>/<datei>` und Kopf `X-Leitstelle-Instanz` der Antwort, danach `DELETE .../ffmpeg/ergebnis/<auftrag>` (MR-19, Beschreibung im Repo Klangwerk) |
 
 Dateien: Upload über `POST /api/dateien` (multipart) liefert eine `datei_url`, die 24 Stunden gilt;
 Ergebnisse liegen ebenso unter `/api/dateien/<kennung>`. Anwendungen im selben Netz dürfen auch

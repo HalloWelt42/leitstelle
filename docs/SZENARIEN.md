@@ -324,6 +324,7 @@ Gegentest: an der Fassung davor (0.28.0) scheitern alle außer S54.
 | S98 | Fassade mit `X-Leitstelle-Art: masse`, `X-Leitstelle-Wichtig: ja`, unbekannten Werten | kommen am Auftrag an und stehen im Verlauf; Unbekanntes zählt wie keine Angabe |
 | S99 | Bild wartet auf Speicher auf dem Mac Studio (Hintergrund dort angehalten), Hintergrund für das MacBook kommt (`test_regelzweige.py`) | rechnet sofort auf dem MacBook: Enge auf einem Mac bremst den anderen nie |
 | S100 | `POST /v1/einschaetzung`: frei, ohne Modell, mit offenem wichtigem Auftrag, fremder Schlüssel | sofort mit Rechner; `modell_fehlt`; Liste der wichtigen; 401; nichts eingereiht |
+| S101 | Dienst mit 4 Plätzen und `plaetze_je_anwendung = 2` auf beiden Macs (ffmpeg, MR-19), Rolle beim Mac Studio; eine App schickt 3 Aufträge, eine zweite App einen (`test_verteilung.py`) | zwei rechnen auf dem Mac Studio, der dritte der ersten App auf dem MacBook; die zweite App bekommt ihren Platz auf dem Mac Studio. Ist das MacBook aus, wartet der dritte mit Grund |
 
 ### Schlaf eines Rechners im Kern (`test_zuteiler.py`)
 

@@ -26,6 +26,7 @@ class ModellBericht(BaseModel):
     geladen: bool = False
     instanzen: list[str] = Field(default_factory=list)
     plaetze: int | None = None          # gleichzeitige Anfragen je Instanz, wenn der Dienst es meldet
+    plaetze_je_anwendung: int | None = None   # davon höchstens so viele für eine Anwendung, wenn der Dienst es meldet
     kontext: int | None = None
     einbettung: bool = False
     gb_jetzt: float | None = None       # tatsächlich belegt, wenn der Dienst es misst (sonst gilt gb)

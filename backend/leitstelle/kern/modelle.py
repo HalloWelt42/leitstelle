@@ -225,6 +225,7 @@ class Modell(BaseModel):
     letzte_nutzung_s: float | None = None
     auftraege_aktiv: int = 0
     plaetze: int | None = None        # gleichzeitige Aufträge, wenn der Dienst es je Modell meldet; sonst die des Dienstes
+    plaetze_je_anwendung: int | None = None   # davon höchstens so viele für eine Anwendung (Dienstdatei, MR-19); None: ohne Grenze
     # Hat der Dienst das Laden abgelehnt (zu wenig Speicher, Fehler), wird bis dahin kein neuer Versuch geplant
     ladesperre_bis_s: float | None = None
     ladesperre_grund: str = ""

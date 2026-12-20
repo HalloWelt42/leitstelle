@@ -951,7 +951,7 @@ class Betrieb:
             m.name, m.faehigkeiten, m.gb = mb.name, faehigkeiten, mb.gb
             m.parameter_mrd = mb.parameter_mrd or 0.0
         m.aufgabe = mb.aufgabe
-        m.schutz_vorgabe, m.gb_jetzt, m.plaetze = mb.schutz, mb.gb_jetzt, mb.plaetze
+        m.schutz_vorgabe, m.gb_jetzt, m.plaetze, m.plaetze_je_anwendung = mb.schutz, mb.gb_jetzt, mb.plaetze, mb.plaetze_je_anwendung
         if mb.sperre != m.sperre:
             self.melden(f"{m.name} {'gesperrt: ' + mb.sperre if mb.sperre else 'wieder freigegeben (Sperre von Hand aufgehoben)'}")
             m.sperre = mb.sperre
@@ -1436,7 +1436,8 @@ class Betrieb:
         kennung = modell_kennung(dienst, schluessel)
         self.verbund.modelle[kennung] = Modell(kennung=kennung, name=f"{v.name} ({stufe})", aufgabe=v.aufgabe, dienst=dienst, familie=familie, faehigkeiten=set(v.faehigkeiten),
                                                gb=v.gb, parameter_mrd=v.parameter_mrd, schutz_vorgabe=v.schutz_vorgabe,
-                                               instanzen_hoechstens=v.instanzen_hoechstens, zusatz=True, plaetze=v.plaetze)
+                                               instanzen_hoechstens=v.instanzen_hoechstens, zusatz=True, plaetze=v.plaetze,
+                                               plaetze_je_anwendung=v.plaetze_je_anwendung)
         self.orte[kennung] = ModellOrt(schluessel=schluessel, weitere=(self.ort(vorbild).schluessel, stufe))
         self.modell_laden(kennung)
 

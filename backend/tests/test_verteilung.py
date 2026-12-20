@@ -136,3 +136,37 @@ def test_wunsch_laedt_auf_dem_gewuenschten_rechner_wenn_es_passt():
     w.laufen(120)
     x = v.auftraege[a.kennung]
     assert x.knoten == "mac-32" and v.modelle[x.modell].familie == "glm-4.6v"
+
+
+# ── Plätze je Anwendung (MR-19) ───────────────────────────────────────────────────────────────────────────────────────
+
+def test_s101_plaetze_je_anwendung():
+    """4 Plätze je Mac, eine App höchstens 2 davon: die Rolle schickt zuerst auf den Mac Studio, der dritte Auftrag derselben
+    App rechnet auf dem MacBook, eine zweite App bekommt trotzdem ihren Platz auf dem Mac Studio."""
+    w = welt_mit()
+    v = _glm_auf_beiden(w)
+    for k in ("glm@128", "glm@32"):
+        v.modelle[k].plaetze, v.modelle[k].plaetze_je_anwendung = 4, 2
+    for d in ("laeufer-128", "laeufer-32"):
+        v.dienste[d].plaetze = 4
+    v.knoten["mac-128"].bevorzugt_fuer = {F.BILD_BESCHREIBEN}
+    eins = [w.auftrag("kiste", F.BILD_BESCHREIBEN, laufzeit_s=30, festes_modell="glm-4.6v") for _ in range(3)]
+    zwei = w.auftrag("bildschmiede", F.BILD_BESCHREIBEN, laufzeit_s=30, prioritaet=P.NORMAL, festes_modell="glm-4.6v")
+    w.laufen(6)
+    orte = sorted(v.auftraege[a.kennung].knoten for a in eins)
+    assert orte == ["mac-128", "mac-128", "mac-32"], orte
+    assert v.auftraege[zwei.kennung].knoten == "mac-128"
+
+
+def test_s101_ohne_zweiten_mac_wartet_der_dritte_mit_grund():
+    w = welt_mit()
+    lade(w, "glm@128")
+    v = w.verbund
+    v.modelle["glm@128"].plaetze, v.modelle["glm@128"].plaetze_je_anwendung = 4, 2
+    v.dienste["laeufer-128"].plaetze = 4
+    auftraege = [w.auftrag("kiste", F.BILD_BESCHREIBEN, laufzeit_s=30, festes_modell="glm-4.6v") for _ in range(3)]
+    w.laufen(6)
+    zustaende = [v.auftraege[a.kennung].zustand for a in auftraege]
+    assert zustaende.count(Z.LAEUFT) == 2 and zustaende.count(Z.EINGEREIHT) == 1, zustaende
+    wartend = next(v.auftraege[a.kennung] for a in auftraege if v.auftraege[a.kennung].zustand == Z.EINGEREIHT)
+    assert "schon 2 Plätze" in wartend.begruendung, wartend.begruendung

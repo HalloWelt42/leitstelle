@@ -222,6 +222,16 @@ def platz_frei(verbund: Verbund, m: Modell, bedarf: Bedarf) -> bool:
     return len(verbund.belegung(m.kennung)) < verbund.plaetze(m) and verbund.anfrage_frei_in_s(m.dienst, bedarf) == 0
 
 
+def je_anwendung_frei(verbund: Verbund, m: Modell, a: Auftrag, vergeben: dict[tuple[str, str], int]) -> bool:
+    """Ein Platz für die Anwendung des Auftrags, wo der Dienst seine Plätze je Anwendung begrenzt (Dienstdatei,
+    `plaetze_je_anwendung`, MR-19: ffmpeg 4 Plätze je Mac, eine App höchstens 2); laufende, zugeteilte und in diesem
+    Zuteillauf vergebene Aufträge derselben Anwendung zählen."""
+    if m.plaetze_je_anwendung is None:
+        return True
+    eigene = sum(1 for x in verbund.belegung(m.kennung) if x.anwendung == a.anwendung) + vergeben.get((m.kennung, a.anwendung), 0)
+    return eigene < m.plaetze_je_anwendung
+
+
 def _mit_vergebenem(vergeben: dict[str, Bedarf], dienst: str, a: Auftrag) -> Bedarf:
     """Bedarf des Auftrags samt dem, was dieser Zuteillauf auf dem Dienst schon vergeben hat."""
     return vergeben.get(dienst, Bedarf()) + a.bedarf
@@ -297,6 +307,7 @@ def zuteilen(verbund: Verbund, messwerk: Messwerk, mit_extern: bool = False) -> 
             ergebnis.wartend.append(Wartegrund(auftrag=a.kennung, zustand=a.zustand, begruendung=f"Hauptregler steht auf {verbund.betriebsmodus.value}, nichts Neues wird gestartet"))
         return ergebnis
     vergeben_plaetze: dict[str, int] = {}       # Modellkennung -> in diesem Lauf schon vergebene Plätze
+    vergeben_je_anwendung: dict[tuple[str, str], int] = {}   # (Modellkennung, Anwendung) -> davon in diesem Lauf vergeben
     vergeben_bedarf: dict[str, Bedarf] = {}     # Dienstkennung -> in diesem Lauf schon vergebene Anfragen und Token (Grenzen je Minute)
     geplanter_speicher: dict[str, float] = {}   # Knoten -> in diesem Lauf schon verplante GB
     je_anwendung: dict[str, int] = {}
@@ -345,7 +356,8 @@ def zuteilen(verbund: Verbund, messwerk: Messwerk, mit_extern: bool = False) -> 
         geladene: list[tuple[tuple[int, int, float], Modell]] = []
         for m in kandidaten(verbund, a, erstes, mit_extern, gebremst, nur_knoten, freigehalten):
             if (m.zustand in (Modellzustand.GELADEN, Modellzustand.RECHNET) and platz_frei(verbund, m, _mit_vergebenem(vergeben_bedarf, m.dienst, a))
-                    and vergeben_plaetze.get(m.kennung, 0) < verbund.plaetze(m) - len(verbund.belegung(m.kennung))):
+                    and vergeben_plaetze.get(m.kennung, 0) < verbund.plaetze(m) - len(verbund.belegung(m.kennung))
+                    and je_anwendung_frei(verbund, m, a, vergeben_je_anwendung)):
                 d = verbund.dienste[m.dienst]
                 bevorzugt = 0 if (a.prioritaet == Prioritaet.HINTERGRUND and verbund.hintergrund_knoten_bevorzugt and d.knoten == verbund.hintergrund_knoten_bevorzugt) else 1
                 belegt = (len(verbund.belegung(m.kennung)) + vergeben_plaetze.get(m.kennung, 0)) / max(1, verbund.plaetze(m))
@@ -372,6 +384,12 @@ def zuteilen(verbund: Verbund, messwerk: Messwerk, mit_extern: bool = False) -> 
                 belegt = [m for m in ks if m.zustand in (Modellzustand.GELADEN, Modellzustand.RECHNET, Modellzustand.LAEDT)]
                 if belegt:
                     m = belegt[0]
+                    if not je_anwendung_frei(verbund, m, a, vergeben_je_anwendung):
+                        d = verbund.dienste[m.dienst]
+                        warte = Wartegrund(auftrag=a.kennung, zustand=Auftragszustand.EINGEREIHT, wartet_auf_familie=fam, wartet_auf_knoten=d.knoten,
+                                           begruendung=f"{app.name} hat auf {d.name} schon {m.plaetze_je_anwendung} Plätze von {m.name}, "
+                                                       f"mehr bekommt eine Anwendung dort nicht gleichzeitig")
+                        break
                     if (frei := verbund.frei(m.dienst, _mit_vergebenem(vergeben_bedarf, m.dienst, a))).in_s > 0:
                         d = verbund.dienste[m.dienst]
                         warte = Wartegrund(auftrag=a.kennung, zustand=Auftragszustand.EINGEREIHT, wartet_auf_familie=fam, wartet_auf_knoten=d.knoten,
@@ -424,6 +442,7 @@ def zuteilen(verbund: Verbund, messwerk: Messwerk, mit_extern: bool = False) -> 
         if gefunden:
             ergebnis.zuteilungen.append(gefunden)
             vergeben_plaetze[gefunden.modell] = vergeben_plaetze.get(gefunden.modell, 0) + 1
+            vergeben_je_anwendung[(gefunden.modell, a.anwendung)] = vergeben_je_anwendung.get((gefunden.modell, a.anwendung), 0) + 1
             vergeben_bedarf[gefunden.dienst] = vergeben_bedarf.get(gefunden.dienst, Bedarf()) + a.bedarf
             je_anwendung[a.anwendung] = je_anwendung.get(a.anwendung, 0) + 1
         elif warte:
