@@ -39,6 +39,7 @@ export type Faehigkeit =
   | 'werkzeug'
   | 'ton'
   | 'vektorsuche'
+  | 'nachbewerten'
   | 'medien';
 export type Prioritaet = 0 | 1 | 2 | 3;
 /**
