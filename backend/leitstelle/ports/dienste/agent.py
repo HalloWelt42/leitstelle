@@ -38,7 +38,10 @@ class AgentDienste:
             raise ValueError(f"keine Agent-Adresse: {adresse}")
         self.knoten = adresse[len(SCHEMA):]
         self.agenten = agenten
-        self._client = httpx.AsyncClient(timeout=httpx.Timeout(connect=verbindung_s, read=None, write=None, pool=None), verify=tls)
+        # Der Agent schließt ruhende Verbindungen nach 5 Sekunden. Hier enden sie früher, sonst träfe eine Anfrage auf eine
+        # schon geschlossene ("Server disconnected without sending a response").
+        self._client = httpx.AsyncClient(timeout=httpx.Timeout(connect=verbindung_s, read=None, write=None, pool=None), verify=tls,
+                                         limits=httpx.Limits(max_connections=100, max_keepalive_connections=20, keepalive_expiry=2.0))
 
     async def zustand(self) -> Dienstbericht:
         v = self.agenten.verbindung(self.knoten)

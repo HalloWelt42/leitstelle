@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from sqlalchemy import JSON, Boolean, Float, Integer, String, Text
+from sqlalchemy import JSON, Boolean, Float, Index, Integer, String, Text
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
 
@@ -126,6 +126,8 @@ class AliasTabelle(Basis):
 
 class AuftragTabelle(Basis):
     __tablename__ = "auftraege"
+    # trägt die Tageskennzahlen allein, ohne die Zeilen zu lesen
+    __table_args__ = (Index("ix_auftraege_ende", "zustand", "ende_s", "start_s", "eingang_s", "erstes_stueck_s"),)
     kennung: Mapped[str] = mapped_column(String(32), primary_key=True)
     anwendung: Mapped[str] = mapped_column(String(32), index=True)
     faehigkeit: Mapped[str] = mapped_column(String(30))

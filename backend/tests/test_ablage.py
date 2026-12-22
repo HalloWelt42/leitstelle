@@ -26,6 +26,17 @@ async def test_migration_und_wal(tmp_path):
     await ablage.db.schliessen()
 
 
+async def test_kennzahlen_lesen_nur_die_auftraege_von_heute(tmp_path):
+    """HELF-542: ohne Index über das Ende las jede Abfrage alle Aufträge, bei 600.000 fast eine Sekunde."""
+    ablage = await _ablage(tmp_path)
+    async with ablage.db.engine.connect() as v:
+        plan = " ".join(z[3] for z in (await v.exec_driver_sql(
+            "EXPLAIN QUERY PLAN SELECT zustand, count(*), avg(start_s - eingang_s), avg(erstes_stueck_s) FROM auftraege "
+            "WHERE zustand IN ('fertig', 'abgebrochen') AND ende_s >= 1.0 GROUP BY zustand")).all())
+    await ablage.db.schliessen()
+    assert "SEARCH auftraege USING COVERING INDEX ix_auftraege_ende" in plan
+
+
 async def test_tresor_und_anwendung_ueberdauern_neustart(tmp_path):
     tresor = Tresor(tmp_path / "tresor.schluessel")
     schluessel = neuer_anwendungsschluessel()

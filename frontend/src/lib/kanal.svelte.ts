@@ -2,6 +2,9 @@
 // Verbindet sich nach Abbrüchen mit wachsender Pause neu; der nächste Lagebild-Umschlag ersetzt Verpasstes.
 import type { Lagebild, Umschlag } from './typen.gen';
 
+/** so oft laden Ansichten mit Verlauf höchstens neu: bei vielen kurzen Aufträgen sonst mehrmals je Sekunde */
+const VERLAUF_MS = 5000;
+
 class Kanal {
   lagebild = $state<Lagebild | null>(null);
   verbunden = $state(false);
@@ -16,6 +19,8 @@ class Kanal {
 
   private ws: WebSocket | null = null;
   private pause = 1000;
+  private verlaufRuht = false;
+  private verlaufOffen = false;
 
   starten(): void {
     const ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/api/kanal`);
@@ -46,7 +51,23 @@ class Kanal {
       this.aktivitaet = { ...this.aktivitaet, [n.anwendung]: { zeit: Date.now(), knoten: n.knoten ?? bisher?.knoten ?? null,
         extern: n.extern ?? bisher?.extern ?? false, faehigkeit: n.faehigkeit ?? bisher?.faehigkeit ?? 'text' } };
     }
-    if (u.art === 'auftrag.ergebnis' || u.art === 'auftrag.abgebrochen' || u.art === 'auftrag.fehler') this.verlaufStand += 1;
+    if (u.art === 'auftrag.ergebnis' || u.art === 'auftrag.abgebrochen' || u.art === 'auftrag.fehler') this.verlaufMelden();
+  }
+
+  /** Der erste beendete Auftrag zählt sofort, alle weiteren zusammen nach VERLAUF_MS */
+  private verlaufMelden(): void {
+    if (this.verlaufRuht) {
+      this.verlaufOffen = true;
+      return;
+    }
+    this.verlaufStand += 1;
+    this.verlaufRuht = true;
+    setTimeout(() => {
+      this.verlaufRuht = false;
+      if (!this.verlaufOffen) return;
+      this.verlaufOffen = false;
+      this.verlaufMelden();
+    }, VERLAUF_MS);
   }
 
   /** Jetzt in der Zeit der Leitstelle (Sekunden seit 1970) */

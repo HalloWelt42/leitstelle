@@ -270,10 +270,12 @@ class AuftragAblage:
 
     async def kennzahlen(self, ab_s: float) -> Kennzahlen:
         """Abgeschlossene Aufträge seit `ab_s`: Anzahl je Ausgang, mittlere Wartezeit und Zeit bis zum ersten Stück."""
+        # die Zustände stehen da, damit der Index ix_auftraege_ende trägt; ohne sie liest SQLite alle Aufträge
+        beendet = [z.value for z in (Auftragszustand.FERTIG, Auftragszustand.FEHLGESCHLAGEN, Auftragszustand.ABGEBROCHEN, Auftragszustand.ABGELEHNT)]
         async with self.db.sitzung() as s:
             zeilen = (await s.execute(select(AuftragTabelle.zustand, func.count(), func.avg(AuftragTabelle.start_s - AuftragTabelle.eingang_s),
                                              func.avg(AuftragTabelle.erstes_stueck_s))
-                                      .where(AuftragTabelle.ende_s >= ab_s).group_by(AuftragTabelle.zustand))).all()
+                                      .where(AuftragTabelle.zustand.in_(beendet), AuftragTabelle.ende_s >= ab_s).group_by(AuftragTabelle.zustand))).all()
         k = Kennzahlen(ab_s=ab_s)
         for zustand, anzahl, warten, erstes in zeilen:
             if zustand == Auftragszustand.FERTIG.value:
