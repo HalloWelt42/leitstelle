@@ -1,5 +1,6 @@
 """Ablage: Migration, Tresor, Repositorien rund um einen Neustart."""
 
+from leitstelle.fach.betrieb import SCHRITTE_JE_ZUSTAND, Lauf
 from leitstelle.kern.messungen import Messwerk
 from leitstelle.kern.modelle import Regelwerk
 from leitstelle.kern.werte import Auftragszustand as Z, Betriebsmodus, Faehigkeit as F, Prioritaet as P, Zone
@@ -154,3 +155,17 @@ async def test_migration_0015_ohne_ketten(tmp_path):
     command.downgrade(alembic_konfig(pfad), "0014")
     with sqlite3.connect(pfad) as v:
         assert v.execute("SELECT name, ketten FROM anwendungen").fetchall() == [("Fundus", "{}")]
+
+
+def test_wechselnde_wartegruende_haeufen_sich_nicht():
+    """HELF-542: zwei Gründe im Wechsel ergaben je Auftrag Tausende Schritte, die mit jedem Lagebild hinausgingen."""
+    lauf = Lauf("a", "Übersetzen")
+    lauf.notieren(0, Z.EINGEREIHT, "angenommen")
+    for i in range(1, 1001):
+        lauf.notieren(i, Z.WARTET_RUHE, "andere Arbeit läuft" if i % 2 else "Ruhe gilt nach 60 s")
+    assert [(s.zeit_s, s.text) for s in lauf.schritte] == [(0, "angenommen"), (999, "andere Arbeit läuft"), (1000, "Ruhe gilt nach 60 s")]
+    for i in range(100):
+        lauf.notieren(2000 + i, Z.WARTET_SPEICHER, f"noch {i} s")
+    assert len(lauf.schritte) == 3 + SCHRITTE_JE_ZUSTAND and lauf.schritte[-1].text == "noch 99 s"
+    lauf.notieren(3000, Z.WARTET_RUHE, "andere Arbeit läuft")         # ein neuer Abschnitt, der frühere bleibt stehen
+    assert [s.text for s in lauf.schritte].count("andere Arbeit läuft") == 2

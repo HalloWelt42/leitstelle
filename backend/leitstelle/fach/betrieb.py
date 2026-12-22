@@ -120,6 +120,9 @@ class Freigabe(BaseModel):
     grund: str
 
 
+SCHRITTE_JE_ZUSTAND = 20                # so viele verschiedene Begründungen in Folge behält ein Auftrag je Zustand
+
+
 class Lauf:
     """Verbindung zwischen einem wartenden Aufruf und seinem Auftrag im Verbund."""
 
@@ -138,10 +141,17 @@ class Lauf:
         self.abbrecher: Callable[[], None] | None = None   # setzt die Durchleitung: schließt den Strom des Dienstes
 
     def notieren(self, zeit_s: float, zustand: Auftragszustand, text: str) -> None:
-        """Hält einen Schritt fest, wenn sich Zustand oder Begründung geändert haben."""
-        if self._stand != (zustand.value, text):
-            self._stand = (zustand.value, text)
-            self.schritte.append(Schritt(zeit_s=zeit_s, zustand=zustand, text=text))
+        """Hält einen Schritt fest, wenn sich Zustand oder Begründung geändert haben. Kommt eine Begründung im selben Zustand
+        wieder, rückt ihr Schritt ans Ende, statt doppelt dazustehen: ein Wartender, dessen Grund mit jeder fremden Anfrage
+        hin und her wechselt, sammelte sonst Tausende an, und sie gehen mit jedem Lagebild hinaus (HELF-542)."""
+        if self._stand == (zustand.value, text):
+            return
+        self._stand = (zustand.value, text)
+        beginn = len(self.schritte)
+        while beginn > 0 and self.schritte[beginn - 1].zustand == zustand:
+            beginn -= 1
+        bisher = [s for s in self.schritte[beginn:] if s.text != text]
+        self.schritte[beginn:] = [*bisher[-(SCHRITTE_JE_ZUSTAND - 1):], Schritt(zeit_s=zeit_s, zustand=zustand, text=text)]
 
     def beenden_mit(self, grund: str, begruendung: str, zusatz: Zusatz | None = None) -> None:
         if not self.ende.is_set():

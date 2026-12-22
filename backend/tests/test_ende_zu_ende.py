@@ -4,12 +4,14 @@ OpenAI-Schnittstelle kennt (Stufe 1). Szenarien E01 bis E12 aus docs/SZENARIEN.m
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import json
 from contextlib import asynccontextmanager
 from urllib.parse import quote
 
 import httpx
 import pytest
+import websockets
 
 from leitstelle.api.app import erstellen
 from leitstelle.fach import betrieb as betrieb_modul
@@ -18,6 +20,7 @@ from leitstelle.konfig import Konfig
 from leitstelle.ports.ablage.datenbank import Datenbank
 from leitstelle.ports.ablage.repositorien import Ablage
 from leitstelle.ports.dienste.openai_kompatibel import HttpStrom
+from leitstelle.protokoll.umschlag import umschlag
 
 from schein.laeufer import schein_laeufer
 from schein.server import laufend
@@ -339,6 +342,29 @@ async def test_e12_kanal_liefert_lagebild_und_ereignisse(tmp_path):
                 if "auftrag.ergebnis" in arten:
                     break
             assert {"auftrag.angenommen", "auftrag.ergebnis"} <= arten
+
+
+async def test_lagebild_geht_hoechstens_einmal_je_sekunde_hinaus(tmp_path):
+    """HELF-542: jedes Ereignis ändert das Lagebild; ging es jedes Mal hinaus, war die Leitstelle nur noch damit beschäftigt."""
+    async with aufbau(tmp_path) as (c, anw, lage, app):
+        async with websockets.connect(str(c.base_url).replace("http", "ws") + "/api/kanal", max_size=None) as ws:
+            await ws.recv()
+
+            async def aendern() -> None:
+                for _ in range(25):
+                    app.state.betrieb.geaendert()
+                    app.state.bus.senden(umschlag("auftrag.angenommen", {"auftrag": "x"}))
+                    await asyncio.sleep(0.05)
+
+            aufgabe, arten = asyncio.create_task(aendern()), []
+            with contextlib.suppress(TimeoutError):
+                while True:
+                    arten.append(json.loads(await asyncio.wait_for(ws.recv(), 1.6))["art"])
+                    if aufgabe.done() and arten[-1] == "leitstelle.lagebild":
+                        break
+            await aufgabe
+        assert arten.count("auftrag.angenommen") == 25          # Ereignisse kommen weiter sofort
+        assert 1 <= arten.count("leitstelle.lagebild") <= 3 and arten[-1] == "leitstelle.lagebild"
 
 
 async def test_e14_beim_start_geladene_modelle_sind_nicht_frisch(tmp_path):
