@@ -326,6 +326,7 @@ class MessAblage:
 
     def __init__(self, db: Datenbank) -> None:
         self.db = db
+        self._stand: dict[tuple[str, str], tuple[float, int]] = {}   # was in der Datenbank steht
 
     async def laden(self) -> Messwerk:
         mw = Messwerk()
@@ -333,13 +334,20 @@ class MessAblage:
             for z in (await s.scalars(select(MessungTabelle))).all():
                 if z.art in self.ARTEN:
                     getattr(mw, z.art)[z.schluessel] = Mittel(wert=z.wert, anzahl=z.anzahl)
+                    self._stand[z.art, z.schluessel] = (z.wert, z.anzahl)
         return mw
 
     async def speichern(self, mw: Messwerk) -> None:
+        """Schreibt nur, was sich seit dem letzten Mal geändert hat: jeder fertige Auftrag ändert einen Wert von über hundert,
+        und alle neu zu schreiben hielt die Schreibfolge so auf, dass sie Minuten hinterherhing (HELF-542)."""
+        neu = {(art, schluessel): (m.wert, m.anzahl) for art in self.ARTEN for schluessel, m in getattr(mw, art).items()
+               if self._stand.get((art, schluessel)) != (m.wert, m.anzahl)}
+        if not neu:
+            return
         async with self.db.sitzung() as s, s.begin():
-            for art in self.ARTEN:
-                for schluessel, mittel in getattr(mw, art).items():
-                    await s.merge(MessungTabelle(art=art, schluessel=schluessel, wert=mittel.wert, anzahl=mittel.anzahl))
+            for (art, schluessel), (wert, anzahl) in neu.items():
+                await s.merge(MessungTabelle(art=art, schluessel=schluessel, wert=wert, anzahl=anzahl))
+        self._stand |= neu
 
 
 class EinstellungAblage:

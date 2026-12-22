@@ -169,3 +169,19 @@ def test_wechselnde_wartegruende_haeufen_sich_nicht():
     assert len(lauf.schritte) == 3 + SCHRITTE_JE_ZUSTAND and lauf.schritte[-1].text == "noch 99 s"
     lauf.notieren(3000, Z.WARTET_RUHE, "andere Arbeit läuft")         # ein neuer Abschnitt, der frühere bleibt stehen
     assert [s.text for s in lauf.schritte].count("andere Arbeit läuft") == 2
+
+
+async def test_messwerte_schreiben_nur_was_sich_aenderte(tmp_path):
+    ablage = await _ablage(tmp_path)
+    mw = Messwerk()
+    for i in range(50):
+        mw.merke_laufzeit(f"app{i}", "text", 1.0)
+    await ablage.messungen.speichern(mw)
+    async with ablage.db.engine.begin() as v:          # eine Spur je Zeile zeigt, welche noch einmal geschrieben wird
+        await v.exec_driver_sql("UPDATE messungen SET wert = -1")
+    mw.merke_laufzeit("app7", "text", 2.0)
+    await ablage.messungen.speichern(mw)
+    gelesen = await ablage.messungen.laden()
+    await ablage.db.schliessen()
+    assert [k for k, m in gelesen.laufzeiten.items() if m.wert != -1] == ["app7:text"]
+    assert gelesen.laufzeiten["app7:text"].anzahl == 2
