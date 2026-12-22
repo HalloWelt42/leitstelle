@@ -1,7 +1,8 @@
 """Speicherplaner: passt ein Modell auf einen Knoten, und was müsste dafür weichen?
 
 Reine Funktion über den Verbund. Geschützte, rechnende, zugeteilte und für wartende Aufträge oder
-begonnene Arbeiten benötigte Modelle bleiben erhalten. Fristen richten sich nach Bedarf und Leerlauf.
+begonnene Arbeiten benötigte Modelle bleiben erhalten; wartende zählen nur, wenn sie gerade zugeteilt werden dürften
+(Verbund.zuteilbare_wartende_auf_familie). Fristen richten sich nach Bedarf und Leerlauf.
 Nur so viel freigeben wie nötig: zusätzliche Instanzen zuerst, danach nach Speicherbedarf.
 Reserviert wird mindestens der Bedarf, bei höherem Ist-Verbrauch der gemessene Wert.
 Der Plan ist zugleich die Vorschau ("Speicher freigeben").
@@ -40,7 +41,7 @@ def entladbar(verbund: Verbund, m: Modell, jetzt: float, nur_leerlauf: bool, lee
     if m.geschuetzt:
         return False, "vom Dienst geschützt (Maschinenraum: Leitstelle darf nicht anhalten)"
     knoten = verbund.dienste[m.dienst].knoten
-    if any(a.wartet_auf_knoten in (None, knoten) for a in verbund.wartende_auf_familie(m.familie)):
+    if any(a.wartet_auf_knoten in (None, knoten) for a in verbund.zuteilbare_wartende_auf_familie(m.familie)):
         return False, "ein Auftrag wartet darauf"     # wartet er auf einem anderen Rechner, hält er diese Kopie nicht
     if (w := verbund.arbeit_haelt(m.kennung, ausser=fuer_arbeit)) is not None:
         return False, f"die begonnene Arbeit {w.titel} nutzt es (zuletzt vor {jetzt - w.modelle[m.kennung]:.0f} s)"

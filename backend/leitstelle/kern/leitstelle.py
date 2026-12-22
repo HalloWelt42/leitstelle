@@ -42,6 +42,7 @@ class Leitstelle:
             a.zustand = Auftragszustand.ZUGETEILT
             a.begruendung = z.begruendung
             a.wartet_auf_familie = a.wartet_auf_knoten = None
+            a.zuteilung_gesperrt = False
             a.voraussichtlich_s = None
             a.extern = verbund.dienste[z.dienst].extern
             if z.laden:
@@ -54,6 +55,7 @@ class Leitstelle:
             a.begruendung = w.begruendung
             a.wartet_auf_familie = w.wartet_auf_familie
             a.wartet_auf_knoten = w.wartet_auf_knoten
+            a.zuteilung_gesperrt = w.zuteilung_gesperrt
             a.voraussichtlich_s = w.voraussichtlich_s
         for w in ergebnis.abgelehnt:
             a = verbund.auftraege[w.auftrag]

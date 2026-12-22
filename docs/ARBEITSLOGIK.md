@@ -44,7 +44,8 @@ so entschieden ist in [ZUSAMMENSPIEL.md](ZUSAMMENSPIEL.md) (Abschnitte "Entschei
 4. Innerhalb eines Rangs die **Priorität der App**, dann der Eingang.
 
 **Masse** rechnet nur auf einem Mac, auf dem gerade keine Einzelarbeit läuft oder wartet und die letzte seit "Ruhe ab"
-(Vorgabe 60 s) vorbei ist; sonst wartet sie (`wartet_ruhe`) oder geht auf einen anderen, ruhigen Mac. Apps, die Masse
+(Vorgabe 60 s) vorbei ist; sonst wartet sie (`wartet_ruhe`) oder geht auf einen anderen, ruhigen Mac. Wartende Arbeit ohne
+festen Rechner zählt nur auf den Macs, auf denen ein Modell ihrer Wahl liegt. Apps, die Masse
 noch nicht melden, behandelt die Leitstelle über die Regel "Fähigkeiten nur bei Ruhe" (Einbettung mit Priorität
 Hintergrund); sie fällt, sobald alle Apps ihre Masse selbst melden.
 
@@ -107,7 +108,11 @@ ungültig, mit Wahrscheinlichkeit je Möglichkeit. Die Werte sind nicht geeicht;
 ## 7. Entladen
 
 Jedes Modell und jeder Dienst wird "Entladen nach" (60 s) nach dem letzten laufenden oder wartenden Auftrag entladen,
-auch kleine Modelle und die Einbettung; nur der Schutz des Dienstes hält es. Ein wartender Auftrag hält sein Modell.
+auch kleine Modelle und die Einbettung; nur der Schutz des Dienstes hält es. Ein wartender Auftrag hält sein Modell; wer auf
+Ruhe wartet, hält nichts. Darf ein Auftrag gerade gar nicht zugeteilt werden (Hintergrund angehalten oder gedrosselt, Vorrang,
+Akku, Prüffenster, Hauptregler), hält er sein Modell nur gegen das Entladen nach Leerlauf: braucht ein anderer Auftrag den
+Platz, weicht es nach der Bedarfsfrist. So bekommt Vordergrund, der auf Speicher wartet, den Platz zuerst, und der
+Hintergrund lädt sein Modell danach neu.
 
 Weiß eine App, dass sie gleich weiterarbeitet (die nächste Runde, die nächste Frage im Gespräch), beantragt sie mehr Zeit
 (`X-Leitstelle-Halten`). Das verhindert, dass ein großes Modell dauernd entladen und wieder geladen wird. Der Antrag gilt nur

@@ -12,7 +12,8 @@ import asyncio
 import httpx
 
 from leitstelle.kern.modelle import Regelwerk
-from leitstelle.kern.werte import Auftragszustand as Z, Faehigkeit as F, Lage, Massnahmenzustand, Prioritaet as P
+from leitstelle.kern.werte import (Auftragsart, Auftragszustand as Z, Dienstzustand, Faehigkeit as F, Lage, Massnahmenzustand, Modellzustand,
+                                   Prioritaet as P)
 
 from conftest import welt_mit
 from test_ende_zu_ende import _warte_bis, aufbau
@@ -144,6 +145,27 @@ def test_s61_wartende_andere_arbeit_zaehlt_wie_laufende():
     assert a2.zustand == Z.EINGEREIHT and e.zustand == Z.WARTET_RUHE
     w.laufen_bis_fertig(400)
     assert e.start_s >= a2.ende_s + 60
+
+
+def test_s61b_wartende_ohne_rechner_stoert_nur_wo_ihr_modell_liegt():
+    """Betrieb 22.12.2026: die Masseneinbettung von Fundus (bge-m3 nur auf dem MacBook) wartete über eine Stunde auf Ruhe,
+    weil ein angehaltener Hintergrundauftrag ohne bekannten Rechner (LearningByTooling, festes Modell nur auf dem großen Mac)
+    für jeden Rechner zählte. Ein Wartender ohne Rechner stört die Ruhe nur dort, wo ein Modell seiner Wahl liegt."""
+    w = welt_mit()
+    v = w.verbund
+    v.dienste["laeufer-32"].zustand = Dienstzustand.BEREIT
+    v.dienste["laeufer-32"].faehigkeiten.add(F.EINBETTUNG)
+    bge = v.modelle.pop("bge@128")
+    v.modelle["bge@32"] = bge.model_copy(update={"kennung": "bge@32", "dienst": "laeufer-32", "zustand": Modellzustand.FREI,
+                                                 "geladen_seit_s": None, "letzte_nutzung_s": None})
+    v.hintergrund_erlaubt = False                # der Hintergrund wartet, ohne dass ihm ein Rechner zugeordnet ist
+    t = w.auftrag("tubevault", F.TEXT, laufzeit_s=5)   # Qwen3 Next 80B liegt nur auf dem Mac Studio
+    masse = w.auftrag("fundus", F.EINBETTUNG, laufzeit_s=5, prioritaet=P.NORMAL, art=Auftragsart.MASSE)
+    w.laufen(15)
+    assert t.zustand == Z.EINGEREIHT and t.wartet_auf_knoten is None
+    assert not v.ruhe_auf("mac-128").frei, "wo sein Modell liegt, stört der Wartende weiter"
+    assert v.ruhe_auf("mac-32").frei
+    assert masse.zustand == Z.FERTIG and masse.knoten == "mac-32"
 
 
 async def test_e21_einbettung_wartet_ueber_http_auf_ruhe_und_wird_fertig(tmp_path):

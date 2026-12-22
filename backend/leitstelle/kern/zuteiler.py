@@ -43,6 +43,7 @@ class Wartegrund(BaseModel):
     grund: str | None = None          # Wort für Ablehnungen (PROTOKOLL.md Abschnitt 7)
     wartet_auf_familie: str | None = None
     wartet_auf_knoten: str | None = None
+    zuteilung_gesperrt: bool = False  # darf gerade gar nicht zugeteilt werden; hält sein Modell dann nur gegen Leerlauf (Verbund.wartende_auf_familie)
     schlafende_knoten: list[str] = Field(default_factory=list)   # rechner_schlaeft: auf diese Rechner wartet der Auftrag
     voraussichtlich_s: float | None = None
 
@@ -323,7 +324,7 @@ def zuteilen(verbund: Verbund, messwerk: Messwerk, mit_extern: bool = False) -> 
             ergebnis.abgelehnt.append(Wartegrund(auftrag=a.kennung, zustand=Auftragszustand.ABGELEHNT, grund="faehigkeit_nicht_erlaubt", begruendung="Fähigkeit für diese Anwendung nicht erlaubt"))
             continue
         if (gehalten := verbund.pruefung_haelt(a)) is not None:
-            ergebnis.wartend.append(Wartegrund(auftrag=a.kennung, zustand=Auftragszustand.EINGEREIHT, begruendung=gehalten))
+            ergebnis.wartend.append(Wartegrund(auftrag=a.kennung, zustand=Auftragszustand.EINGEREIHT, begruendung=gehalten, zuteilung_gesperrt=True))
             continue
         wahl = verbund.modellwahl(a)
         if not wahl:
@@ -340,7 +341,8 @@ def zuteilen(verbund: Verbund, messwerk: Messwerk, mit_extern: bool = False) -> 
             # Kandidaten den Grund und der Auftrag wartet damit, statt abgelehnt zu werden
             nur_knoten = ruhige if orte else None
         if a.prioritaet == Prioritaet.HINTERGRUND and not verbund.hintergrund_erlaubt:
-            ergebnis.wartend.append(Wartegrund(auftrag=a.kennung, zustand=Auftragszustand.EINGEREIHT, begruendung="Hintergrund ist am Hauptregler angehalten"))
+            ergebnis.wartend.append(Wartegrund(auftrag=a.kennung, zustand=Auftragszustand.EINGEREIHT, begruendung="Hintergrund ist am Hauptregler angehalten",
+                                               zuteilung_gesperrt=True))
             continue
         if je_anwendung.get(a.anwendung, 0) >= app.gleichzeitig:
             ergebnis.wartend.append(Wartegrund(auftrag=a.kennung, zustand=Auftragszustand.EINGEREIHT, begruendung=f"Kontingent erreicht: {app.gleichzeitig} gleichzeitig"))
@@ -450,7 +452,8 @@ def zuteilen(verbund: Verbund, messwerk: Messwerk, mit_extern: bool = False) -> 
             if a.wichtig and warte.wartet_auf_knoten and warte.wartet_auf_knoten not in freigehalten:
                 freigehalten[warte.wartet_auf_knoten] = a
         elif gebremst:
-            ergebnis.wartend.append(Wartegrund(auftrag=a.kennung, zustand=Auftragszustand.EINGEREIHT, begruendung=gebremst[0]))
+            # kein Rechner nimmt ihn gerade (Hintergrundstufe, Lage, Vorrang, Akku, freigehalten): gesperrt, nicht nur in der Schlange
+            ergebnis.wartend.append(Wartegrund(auftrag=a.kennung, zustand=Auftragszustand.EINGEREIHT, begruendung=gebremst[0], zuteilung_gesperrt=True))
         else:
             ergebnis.abgelehnt.append(ablehnungsgrund(verbund, a, wahl))
     return ergebnis

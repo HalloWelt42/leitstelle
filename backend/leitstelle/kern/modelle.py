@@ -303,6 +303,10 @@ class Auftrag(BaseModel):
     # vom Zuteiler gesetzt, damit die Regeln wissen, worauf ein Auftrag wartet
     wartet_auf_familie: str | None = None
     wartet_auf_knoten: str | None = None
+    # vom Zuteiler gesetzt: der Auftrag darf gerade gar nicht zugeteilt werden (Hintergrund angehalten oder gedrosselt,
+    # Vorrang, Akku, freigehaltener Rechner, Prüffenster, Hauptregler); er hält sein Modell dann nur gegen Leerlauf, nicht
+    # gegen den Bedarf anderer (Verbund.wartende_auf_familie)
+    zuteilung_gesperrt: bool = False
     schlafende_knoten: list[str] = Field(default_factory=list)   # abgelehnt, weil diese Rechner schlafen (rechner_schlaeft)
     voraussichtlich_s: float | None = None
     teilergebnis: bool = False
@@ -567,10 +571,25 @@ class Verbund(BaseModel):
             del self.arbeiten[k]
 
     def wartende_auf_familie(self, familie: str) -> list[Auftrag]:
-        """Wartende Aufträge, die diese Familie brauchen und deshalb ihre Modelle halten; wer auf Ruhe wartet, hält nichts
-        (sonst blieben Modelle und weitere Instanzen für Arbeit geladen, die gerade gar nicht rechnen darf)."""
+        """Wartende Aufträge, die diese Familie brauchen und deshalb ihre Modelle gegen das Entladen nach Leerlauf halten.
+
+        Wie stark ein Wartender hält, hängt davon ab, ob er gerade zugeteilt werden darf:
+        - wartet er auf Ruhe, hält er nichts (sonst blieben Modelle und weitere Instanzen für Arbeit geladen, die gerade
+          gar nicht rechnen darf);
+        - ist ihm die Zuteilung gerade gesperrt (`zuteilung_gesperrt`: Hintergrund angehalten oder gedrosselt, Vorrang, Akku,
+          freigehaltener Rechner, Prüffenster, Hauptregler), hält er nur gegen Leerlauf, wie ein Antrag auf mehr Zeit; braucht
+          ein anderer Auftrag den Platz, weicht das Modell trotzdem (`zuteilbare_wartende_auf_familie`);
+        - sonst hält er auch gegen den Bedarf anderer."""
         return [a for a in self.wartende_auftraege()
                 if a.zustand != Auftragszustand.WARTET_RUHE and a.festes_modell == familie]
+
+    def zuteilbare_wartende_auf_familie(self, familie: str) -> list[Auftrag]:
+        """Wartende, die ihr Modell auch gegen den Bedarf anderer halten (Speicherplaner): nur wer zugeteilt würde, sobald
+        Platz oder Speicher da ist. Hielte ein gesperrter Wartender sein Modell, verklemmte es sich: Vordergrund wartet auf
+        Speicher, den ein Modell belegt, das nur ein angehaltener Hintergrundauftrag hält, und angehalten ist der gerade,
+        weil der Vordergrund auf Speicher wartet (Betrieb 22.12.2026). So geht der Vordergrund vor; der Hintergrund kommt
+        danach und lädt sein Modell neu."""
+        return [a for a in self.wartende_auf_familie(familie) if not a.zuteilung_gesperrt]
 
     # ── Arbeit nur bei Ruhe (Regelwerk, Gruppe "Nur bei Ruhe") ───────────
     def nur_bei_ruhe(self, a: Auftrag) -> bool:
@@ -603,14 +622,38 @@ class Verbund(BaseModel):
             for k in [k for k, x in halten.items() if x <= self.zeit_s]:
                 del halten[k]
 
+    def rechner_der_modellwahl(self, a: Auftrag) -> set[str]:
+        """Die Rechner, auf denen ein Modell aus der Wahl der Anwendung liegt, das die Fähigkeit des Auftrags kann (ohne
+        externe Anbieter). Nur der Ort zählt, nicht ob der Rechner gerade Arbeit nimmt (Akku, Schlaf, Hintergrundstufe; das
+        prüft der Zuteiler in `rechner_der_wahl`). Leer, wenn der Ort nicht bestimmbar ist."""
+        wahl = self.modellwahl(a)
+        orte: set[str] = set()
+        for m in self.modelle.values():
+            d = self.dienste.get(m.dienst)
+            if (m.familie in wahl and a.faehigkeit in m.faehigkeiten and (not a.feste_instanz or m.kennung == a.feste_instanz)
+                    and d is not None and d.knoten is not None and a.faehigkeit in d.faehigkeiten):
+                orte.add(d.knoten)
+        return orte
+
+    def stoert_ruhe_auf(self, a: Auftrag, knoten: str) -> bool:
+        """Ob andere Arbeit die Ruhe dieses Rechners stört: laufend oder zugeteilt dort, wartend auf ihn; wartend ohne bekannten
+        Rechner nur dort, wo ein Modell ihrer Wahl liegt, denn auf einem anderen Rechner kann sie nie laufen (Betrieb
+        22.12.2026: ein angehaltener Auftrag für den großen Mac hielt die Masseneinbettung auf dem kleinen eine Stunde an).
+        Ist ihr Ort nicht bestimmbar, zählt sie für alle."""
+        if a.zustand in (Auftragszustand.LAEUFT, Auftragszustand.ZUGETEILT):
+            return a.knoten == knoten
+        if a.wartet_auf_knoten is not None:
+            return a.wartet_auf_knoten == knoten
+        orte = self.rechner_der_modellwahl(a)
+        return not orte or knoten in orte
+
     def ruhe_auf(self, knoten: str) -> Ruhe:
         """Ruhe je Rechner (Arbeitslogik 07.11.2026, LS-16): Arbeit nur bei Ruhe darf auf einen Rechner, auf dem keine andere
-        Arbeit läuft, zugeteilt ist oder auf ihn wartet (Wartende ohne bekannten Rechner zählen für alle) und deren letzte
-        seit der Ruhezeit vorbei ist. So nutzt Masseneinbettung beide Macs, wenn beide frei sind."""
+        Arbeit läuft, zugeteilt ist oder auf ihn wartet (`stoert_ruhe_auf`) und deren letzte seit der Ruhezeit vorbei ist. So
+        nutzt Masseneinbettung beide Macs, wenn beide frei sind."""
         k = self.knoten.get(knoten)
         name = k.name if k else knoten
-        hier = [a for a in self.andere_arbeit()
-                if (a.knoten == knoten if a.zustand in (Auftragszustand.LAEUFT, Auftragszustand.ZUGETEILT) else a.wartet_auf_knoten in (None, knoten))]
+        hier = [a for a in self.andere_arbeit() if self.stoert_ruhe_auf(a, knoten)]
         if hier:
             apps = sorted({self.anwendungen[a.anwendung].name if a.anwendung in self.anwendungen else a.anwendung for a in hier})
             return Ruhe(frei=False, grund=f"wartet auf Ruhe: auf {name} läuft oder wartet andere Arbeit ({', '.join(apps)})")
@@ -756,6 +799,7 @@ class Verbund(BaseModel):
                 a.zustand = Auftragszustand.WARTET_SPEICHER
                 a.dienst = a.modell = a.knoten = None
                 a.wartet_auf_familie, a.wartet_auf_knoten, a.begruendung = m.familie, knoten, grund
+                a.zuteilung_gesperrt = False
         self.melden(f"Laden von {m.name} abgewiesen: {grund}")
 
     def melden(self, text: str) -> None:

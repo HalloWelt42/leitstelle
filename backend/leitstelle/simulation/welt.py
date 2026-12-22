@@ -117,6 +117,7 @@ class Welt:
         a.umgeleitet += 1
         a.zustand = Auftragszustand.ZUGETEILT
         a.wartet_auf_familie = a.wartet_auf_knoten = None
+        a.zuteilung_gesperrt = False
         a.voraussichtlich_s = None
         m = self.verbund.modelle[modell]
         if m.zustand == Modellzustand.FREI:
@@ -129,6 +130,7 @@ class Welt:
         a.umgeleitet += 1
         a.zustand = Auftragszustand.ZUGETEILT
         a.wartet_auf_familie = a.wartet_auf_knoten = None
+        a.zuteilung_gesperrt = False
         self.verbund.modelle[modell].zustand = Modellzustand.GELADEN
         self.signal(a.anwendung, "auftrag.laeuft", {"auftrag": auftrag, "zone": "extern"})
 

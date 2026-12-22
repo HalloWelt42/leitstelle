@@ -1623,6 +1623,7 @@ class Betrieb:
         a.umgeleitet += 1
         a.zustand = Auftragszustand.ZUGETEILT
         a.wartet_auf_familie = a.wartet_auf_knoten = None
+        a.zuteilung_gesperrt = False
         a.voraussichtlich_s = None
         if self.verbund.modelle[modell].zustand == Modellzustand.FREI:
             self.modell_laden(modell)
@@ -1633,6 +1634,7 @@ class Betrieb:
         a.umgeleitet += 1
         a.zustand = Auftragszustand.ZUGETEILT
         a.wartet_auf_familie = a.wartet_auf_knoten = None
+        a.zuteilung_gesperrt = False
         m = self.verbund.modelle[modell]
         if m.zustand == Modellzustand.FREI:
             m.zustand = Modellzustand.GELADEN

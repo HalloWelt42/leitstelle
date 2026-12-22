@@ -391,6 +391,34 @@ def test_s31c_wartender_hintergrund_haelt_sich_nicht_selbst_an():
     assert not [m for m in gesperrt(w) if m.regel == "hintergrund_lage"], "kein Flattern bis zur Höchstzahl"
 
 
+def test_s31d_angehaltener_hintergrund_haelt_kein_modell_fuer_wartenden_vordergrund():
+    """Betrieb 22.12.2026: Brieftaube (Vordergrund) wartete über eine Stunde auf Speicher. Qwen3 Next 80B durfte weichen, blieb
+    aber, weil "ein Auftrag wartet darauf": LearningByTooling, als Hintergrund angehalten, gerade weil Brieftaube wartete. Wer
+    gerade gar nicht zugeteilt werden darf, hält sein Modell nicht gegen den Bedarf anderer. Der Vordergrund kommt zuerst, der
+    Hintergrund danach, ohne Flattern."""
+    w = welt_mit()
+    v = w.verbund
+    v.knoten["mac-32"].budget_fest_gb = 4.0
+    v.modelle["qwen80@128"].letzte_nutzung_s = v.zeit_s          # eben gebraucht: weicht erst nach der Bedarfsfrist
+    c = w.auftrag("codehilfe", F.TEXT, laufzeit_s=20, festes_modell="qwen-coder-next", alternativen=[])
+    w.laufen(6)
+    assert c.zustand == Z.WARTET_SPEICHER
+    assert v.knoten["mac-128"].hintergrund_lage_grund
+    t = w.auftrag("tubevault", F.TEXT, laufzeit_s=20)              # Hintergrund, will das 80B
+    w.laufen(5)
+    assert t.zustand == Z.EINGEREIHT and t.begruendung.startswith("Hintergrund auf Mac Studio angehalten")
+    assert t.zuteilung_gesperrt and not v.zuteilbare_wartende_auf_familie("qwen-next-80b"), "angehalten: hält das 80B nicht gegen Bedarf"
+    assert v.wartende_auf_familie("qwen-next-80b"), "gegen Leerlauf hält er es weiter (S64)"
+    w.laufen(150)
+    assert c.zustand == Z.FERTIG, "nach der Bedarfsfrist weicht das 80B für den Vordergrund"
+    assert t.start_s is None or t.start_s >= c.ende_s, "der Hintergrund kommt erst danach"
+    w.laufen_bis_fertig(400)
+    assert t.zustand == Z.FERTIG
+    wechsel = w.wechsel_je_familie_knoten()
+    assert all(n <= 2 for n in wechsel.values()), f"kein Flattern: {wechsel}"
+    assert not w.abgewiesen
+
+
 def test_s99_enge_auf_einem_mac_bremst_den_anderen_nie():
     """Nutzer 07.11.2026: "Wenn zwei Rechner rechnen, sollte es nie die Entscheidung geben, den anderen zu unterbrechen;
     Auslastung zählt pro Rechner." Auf dem Mac Studio wartet ein Bild auf Speicher (Hintergrund dort angehalten); ein
