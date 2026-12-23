@@ -458,7 +458,7 @@ Darauf dürfen sich Anwendungen und Dienste verlassen; es ist im Kern getestet (
 | Ausdrücklich vom Dienst geschützte Modelle bleiben | Größe und Fähigkeit begründen keinen pauschalen Schutz |
 | Bei Bedarf gilt die Bedarfsfrist, ohne Bedarf kann die Leerlaufregel nach der Entladefrist räumen (jeweils Vorgabe 60 s); wartende und begonnene Arbeit bleiben geschützt | nachvollziehbare Freigabe ohne Abbruch laufender Arbeit |
 | Hintergrund rückt nach spätestens 15 Minuten auf Normal | Stapelarbeit verhungert nicht |
-| Höchstens eine Umleitung je Auftrag; Flattern (dieselbe Bewegung zweimal in 10 Minuten) sperrt die Beteiligten 30 Minuten | kein Dauerwechsel |
+| Höchstens eine Umleitung je Auftrag; Flattern (dieselbe Bewegung zweimal in 10 Minuten; ein abgelehntes Laden zählt nicht) sperrt die Beteiligten 30 Minuten, der Wartegrund nennt die Restzeit | kein Dauerwechsel |
 | Jede Maßnahme nur, wenn der gemessene Gewinn den gemessenen Aufwand um den Faktor (Vorgabe 2) übersteigt | Umschichten lohnt sich für den Auftrag, der wartet |
 | Hauptregler vor Regelwerk: Auslaufen lässt fertig rechnen und sendet dann `signal.gesperrt`; Halt bricht ab und liefert Teilergebnisse | vorhersehbares Verhalten bei Eingriff des Menschen |
 | Jede Entscheidung trägt eine Begründung in Worten | die Anwendung kann sie dem Menschen zeigen |

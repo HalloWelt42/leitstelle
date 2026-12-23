@@ -271,7 +271,9 @@ Schleifenschutz (alles im Kern geprüft, siehe [SZENARIEN.md](SZENARIEN.md)):
 6. **Flattern**: dieselbe Bewegung (Laden oder Entladen derselben Familie auf demselben Knoten) zum
    zweiten Mal innerhalb des Fensters (Vorgabe 10 min) gilt als Flattern; die beteiligten Familien sind
    auf dem Knoten für die Ruhezeit (Vorgabe 30 min) gesperrt, die Maßnahme erscheint als gesperrt mit
-   Grund. Ladevorgänge des Zuteilers zählen mit.
+   Grund. Ladevorgänge des Zuteilers zählen mit. Ein Laden, das abgelehnt wurde oder scheiterte, hat
+   nichts bewegt und zählt nicht; sonst sperrte schon der zweite Versuch das Modell. Ein Auftrag, der
+   wegen der Sperre oder der Höchstzahl wartet, nennt das in seinem Wartegrund.
 7. **Höchstzahl** von Maßnahmen je Fenster (Vorgabe 6) und höchstens eine Maßnahme je Knoten und Takt.
 8. **Höchstens eine Umleitung je Auftrag** (einstellbar).
 9. **Fairness**: Hintergrund rückt nach spätestens 15 min auf Normal, auch bei angehaltenem Hintergrund.

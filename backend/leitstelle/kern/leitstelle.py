@@ -46,13 +46,14 @@ class Leitstelle:
             a.voraussichtlich_s = None
             a.extern = verbund.dienste[z.dienst].extern
             if z.laden:
-                vollzug.modell_laden(z.modell)
                 self.umschichter.merke_bewegung("laden", verbund.modelle[z.modell].familie, z.knoten, verbund.zeit_s)
+                vollzug.modell_laden(z.modell)
         for w in ergebnis.wartend:
             a = verbund.auftraege[w.auftrag]
             if a.zustand != w.zustand:
                 a.zustand = w.zustand
-            a.begruendung = w.begruendung
+            satz = self.umschichter.wartesaetze.get(w.auftrag) if w.zustand == Auftragszustand.WARTET_SPEICHER else None
+            a.begruendung = f"{w.begruendung}. {satz}" if satz else w.begruendung
             a.wartet_auf_familie = w.wartet_auf_familie
             a.wartet_auf_knoten = w.wartet_auf_knoten
             a.zuteilung_gesperrt = w.zuteilung_gesperrt

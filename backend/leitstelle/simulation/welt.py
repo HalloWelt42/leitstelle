@@ -89,6 +89,7 @@ class Welt:
             if not (p := ladung_pruefen(self.verbund, modell)).passt:
                 self.verbund.ladung_abgewiesen(modell, p.grund)   # dieselbe Ladeprüfung wie im Betrieb (LS-38)
                 self.abgewiesen.append((self.verbund.zeit_s, modell, p.grund))
+                self.leitstelle.umschichter.ladung_beendet(m.familie, d.knoten, gelungen=False)
                 return
             m.zustand = Modellzustand.LAEDT
             m.geladen_seit_s = self.verbund.zeit_s
@@ -231,6 +232,7 @@ class Welt:
                 m.geladen_seit_s = v.zeit_s
                 knoten = v.dienste[m.dienst].knoten or ""
                 self.messwerk.merke_ladezeit(m.familie, knoten, v.zeit_s - start)
+                self.leitstelle.umschichter.ladung_beendet(m.familie, v.dienste[m.dienst].knoten, gelungen=True)
                 del self.ladevorgaenge[mk]
         # Pausierter Hintergrund: nach der Fairness-Frist wieder zuteilen
         for a in v.auftraege.values():

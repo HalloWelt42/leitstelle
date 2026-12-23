@@ -325,6 +325,8 @@ Gegentest: an der Fassung davor (0.28.0) scheitern alle außer S54.
 | S99 | Bild wartet auf Speicher auf dem Mac Studio (Hintergrund dort angehalten), Hintergrund für das MacBook kommt (`test_regelzweige.py`) | rechnet sofort auf dem MacBook: Enge auf einem Mac bremst den anderen nie |
 | S100 | `POST /v1/einschaetzung`: frei, ohne Modell, mit offenem wichtigem Auftrag, fremder Schlüssel | sofort mit Rechner; `modell_fehlt`; Liste der wichtigen; 401; nichts eingereiht |
 | S101 | Dienst mit 4 Plätzen und `plaetze_je_anwendung = 2` auf beiden Macs (ffmpeg, MR-19), Rolle beim Mac Studio; eine App schickt 3 Aufträge, eine zweite App einen (`test_verteilung.py`) | zwei rechnen auf dem Mac Studio, der dritte der ersten App auf dem MacBook; die zweite App bekommt ihren Platz auf dem Mac Studio. Ist das MacBook aus, wartet der dritte mit Grund |
+| S102 | Qwen4 (59,8 GB) braucht den Platz von zwei Modellen, das erste Laden wird abgelehnt, weil gemessen weniger frei ist als geplant | der zweite Versuch räumt auch das zweite Modell und lädt; kein "Flattern erkannt"; im Betrieb bleibt genau ein Laden gemerkt |
+| S103 | Zwei große Modelle im Wechsel, jedes Laden gelingt | der nächste Wechsel im Fenster ist gesperrt; der Wartegrund nennt die Sperre mit Restzeit, bei erreichter Höchstzahl diese; nach der Ruhezeit kommt jeder dran |
 
 ### Schlaf eines Rechners im Kern (`test_zuteiler.py`)
 
@@ -537,7 +539,8 @@ aus), und im Kern gegen die Schein-Welt.
 | | Stufe bleibt | L10 (Abstand) |
 | Läufer arbeitet ohne Auftrag | beendet | L01, L22 |
 | | rechnet für ein Programm am Leitstand vorbei, nicht beendet | L02 |
-| Sperren des Umschichters | Flattern | S34, L07 |
+| Sperren des Umschichters | Flattern | S34, S103, L07 |
+| | abgelehntes Laden zählt nicht | S102 |
 | | Höchstzahl je Fenster | S36 |
 | | eine je Knoten und Takt | im Zufallslauf S38 |
 | | Umleitung nur einmal | S37 |

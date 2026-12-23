@@ -1427,6 +1427,7 @@ class Betrieb:
         if not (p := speicherlage.ladung_pruefen(self.verbund, modell)).passt:
             self.verbund.ladung_abgewiesen(modell, p.grund)    # jeder Weg lädt nur hier: Aufträge, Regeln, Vorwärmen, von Hand (LS-38)
             self._bewegung(modell, Richtung.LADEN, self.uhr.jetzt(), Ausgang.ABGELEHNT, "Ladeprüfung der Leitstelle: " + p.grund)
+            self.kern.umschichter.ladung_beendet(m.familie, d.knoten, gelungen=False)
             self.geaendert()
             return
         m.zustand = Modellzustand.LAEDT
@@ -1463,6 +1464,7 @@ class Betrieb:
         d = self.verbund.dienste[m.dienst]
         frist = self.ladefrist_s(modell)
         start = self.uhr.jetzt()
+        gelungen = False
         try:
             await self._start_abwarten(modell, d.knoten, frist)
             start = self.uhr.jetzt()
@@ -1478,6 +1480,7 @@ class Betrieb:
             self._bewegung(modell, Richtung.LADEN, start, Ausgang.ABGELEHNT, f.meldung)
             self._laden_gescheitert(modell, f)
         else:
+            gelungen = True
             dauer = self.uhr.jetzt() - start
             self._bewegung(modell, Richtung.LADEN, start)
             self.orte.setdefault(modell, ModellOrt(schluessel=m.familie)).instanzen = [instanz]
@@ -1493,6 +1496,7 @@ class Betrieb:
             if Faehigkeit.BILD_ERZEUGEN in m.faehigkeiten and self.bildablauf(m.familie) is not None:
                 self._bildsteckbrief_anstossen(modell)      # gleich nach dem Start: die Grenzen gelten schon für den ersten Auftrag
         finally:
+            self.kern.umschichter.ladung_beendet(m.familie, d.knoten, gelungen)
             self.ladeaufgaben.pop(modell, None)
             self.anstossen()
 

@@ -5,6 +5,7 @@ Schleifenschutz (ARCHITEKTUR 5.6):
 - Flattern: dieselbe Bewegung (Laden oder Entladen einer Modellfamilie auf einem Knoten, Beenden eines Arbeiters des
   Läufers mit derselben Modelldatei) zum zweiten Mal innerhalb des Fensters sperrt die Beteiligten auf dem Knoten für
   die Ruhezeit und meldet es.
+- Ein Laden, das abgelehnt wurde oder scheiterte, hat nichts bewegt und zählt nicht (HELF-552).
 - Je Auftrag höchstens die eingestellte Zahl Umleitungen.
 - Höchstens eine Maßnahme je Knoten und Takt, höchstens die eingestellte Zahl je Fenster.
 - Gewinnschwelle und Mindestverweildauer stecken in den Bausteinen und im Speicherplaner.
@@ -18,6 +19,7 @@ from uuid import uuid4
 
 from .messungen import Messwerk
 from .modelle import Massnahme, Verbund
+from .rechnerlast import dauer
 from .regeln.auswerter import Lauf, Regelgraph, auswerten
 from .werte import SZENARIEN_AB_WERK_AUS, Automatik, Betriebsmodus, Hintergrundstufe, Massnahmenart, Massnahmenzustand
 
@@ -93,6 +95,8 @@ class Umschichter:
         self.verlauf: list[Massnahme] = []
         self.sperren: dict[str, float] = {}      # "familie@knoten" -> gesperrt bis
         self.bewegungen: list[tuple[float, str]] = []   # (zeit, "laden:familie@knoten")
+        self.offene_ladungen: dict[str, tuple[float, str]] = {}   # "familie@knoten" -> gemerktes Laden, dessen Ausgang noch fehlt
+        self.wartesaetze: dict[str, str] = {}    # Auftrag -> warum die Regeln ihm gerade keinen Platz machen dürfen
 
     # ── Schleifenschutz ──────────────────────────────────────────────────
     def _schluessel(self, lauf: Lauf, modell: str | None, knoten: str | None, verbund: Verbund) -> str | None:
@@ -117,8 +121,34 @@ class Umschichter:
         return False
 
     def merke_bewegung(self, richtung: str, familie: str, knoten: str | None, zeit_s: float) -> None:
-        """Auch Ladevorgänge des Zuteilers zählen fürs Flattern."""
-        self.bewegungen.append((zeit_s, f"{richtung}:{familie}@{knoten}"))
+        """Auch Ladevorgänge des Zuteilers zählen fürs Flattern. Gemerkt wird vor dem Vollzug: Die Ladeprüfung kann eine
+        Ladung noch im selben Schritt abweisen."""
+        self._merke(f"{richtung}:{familie}@{knoten}", zeit_s)
+
+    def _merke(self, bewegung: str, zeit_s: float) -> None:
+        eintrag = (zeit_s, bewegung)
+        self.bewegungen.append(eintrag)
+        richtung, schluessel = bewegung.split(":", 1)
+        if richtung == "laden":
+            self.offene_ladungen[schluessel] = eintrag
+
+    def ladung_beendet(self, familie: str, knoten: str | None, gelungen: bool) -> None:
+        """Der Vollzug meldet den Ausgang jedes Ladens. Ohne Erfolg hat sich nichts bewegt, die gemerkte Bewegung entfällt:
+        Sonst gälte schon der zweite Versuch als Flattern und sperrte das Modell für die Ruhezeit. Ein Laden von Hand ist
+        nicht gemerkt und ändert hier nichts."""
+        eintrag = self.offene_ladungen.pop(f"{familie}@{knoten}", None)
+        if eintrag is not None and not gelungen and eintrag in self.bewegungen:
+            self.bewegungen.remove(eintrag)
+
+    def _wartesatz(self, m: Massnahme, verbund: Verbund) -> str:
+        """Was den wartenden Auftrag länger als einen Takt aufhält, für Menschen; leer: nur dieser Takt ist belegt."""
+        r, jetzt = verbund.regelwerk, verbund.zeit_s
+        bis = max((self.sperren.get(b.split(":", 1)[1], -1.0) for b in m.bewegungen), default=-1.0)
+        if bis > jetzt:
+            return f"Umladen ist nach Hin und Her noch {dauer(bis - jetzt)} gesperrt"
+        if m.art not in PFLEGE and self._im_fenster(verbund) >= r.max_massnahmen_je_fenster:
+            return f"Umladen pausiert: Höchstzahl von {r.max_massnahmen_je_fenster} Maßnahmen in {dauer(r.fenster_s)} erreicht"
+        return ""
 
     def _ausduennen(self, verbund: Verbund) -> None:
         """Dauerbetrieb: nur behalten, was der Schleifenschutz noch braucht (Fenster, laufende Sperren)."""
@@ -134,6 +164,7 @@ class Umschichter:
     # ── Takt ─────────────────────────────────────────────────────────────
     def takt(self, verbund: Verbund, messwerk: Messwerk, vollzug: Vollzug) -> list[Massnahme]:
         r = verbund.regelwerk
+        self.wartesaetze = {}
         if verbund.betriebsmodus != Betriebsmodus.NORMAL or r.automatik == Automatik.AUS:
             return []
         self._ausduennen(verbund)
@@ -154,16 +185,18 @@ class Umschichter:
                 if grund_sperre:
                     m.zustand = Massnahmenzustand.GESPERRT
                     m.grund = grund_sperre
+                    if lauf.auftrag and (satz := self._wartesatz(m, verbund)):
+                        self.wartesaetze[lauf.auftrag] = satz
                     neu.append(m)
                     continue
                 if r.automatik == Automatik.VORSCHLAGEN:
                     m.zustand = Massnahmenzustand.GEPLANT
                     neu.append(m)
                     continue
+                for b in m.bewegungen:
+                    self._merke(b, verbund.zeit_s)
                 self._ausfuehren(lauf, m, verbund, vollzug)
                 m.zustand = Massnahmenzustand.AUSGEFUEHRT
-                for b in m.bewegungen:
-                    self.bewegungen.append((verbund.zeit_s, b))
                 for kz in (lauf.knoten_ziel, lauf.knoten_quelle):
                     if kz:
                         knoten_belegt.add(kz)
