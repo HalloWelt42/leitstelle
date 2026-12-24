@@ -39,6 +39,7 @@ if [ -z "${ZIEL:-}" ]; then
   ORDNER="${ORDNER:-$(ziel_wert wurzel)}"
   DATEN="${DATEN:-$(ziel_wert LEITSTELLE_DATENORDNER)}"
   NAMEN="${NAMEN:-$(ziel_wert namen)}"
+  UEBERSETZER="$(ziel_wert LEITSTELLE_UEBERSETZER_ADRESSE)"
 fi
 VORNE_PORT="$(ziel_wert port:vorne)"
 ENTWUERFE_PORT="$(ziel_wert port:entwuerfe)"
@@ -95,7 +96,7 @@ if [ "${SOFORT:-}" != 1 ]; then
   BIS=$(( $(date +%s) + ${WARTEN_S:-600} ))
   while [ "$(laufend)" != 0 ] && [ "$(date +%s)" -lt "$BIS" ]; do sleep 1; done
 fi
-ssh "$ZIEL" "set -e; cd '$ORDNER' && LEITSTELLE_DATENORDNER='$DATEN' docker compose up -d && docker compose ps"
+ssh "$ZIEL" "set -e; cd '$ORDNER' && LEITSTELLE_DATENORDNER='$DATEN' LEITSTELLE_UEBERSETZER_ADRESSE='${UEBERSETZER:-}' docker compose up -d && docker compose ps"
 
 # Aufräumen auf dem Zielrechner, nur nach gelungenem Ausrollen: verwaiste Abbilder ohne Namen (docker image prune) und
 # der Baucache bis auf die Grenze; benannte Abbilder und laufende Container bleiben. Gibt den freigegebenen Platz aus.

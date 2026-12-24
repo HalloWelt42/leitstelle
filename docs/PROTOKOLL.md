@@ -588,6 +588,32 @@ Auftrag (`X-Leitstelle-Auftrag` nennt den letzten).
   ohne Recht `einordnen`; `dienst_fehler` (502), wenn das Modell keine Wahrscheinlichkeiten liefert oder mit keiner
   der Möglichkeiten antwortet. Eine Wahl wird nie geraten.
 
+### 6.8 Übersetzen mit Bestand (`/v1/uebersetzer/<pfad>`, UEB-2)
+
+Der Übersetzer führt den gemeinsamen Bestand aller Übersetzungen. Eine App schickt Texte, nie Schlüssel; ob eine
+Übersetzung aus dem Bestand kommt oder ein Modell rechnet, entscheidet der Übersetzer am Text. Die App braucht das Recht
+`uebersetzen`. Alle Pfade gehen unverändert an den Übersetzer, ohne Auftrag und ohne Warteschlange, auch bei Halt.
+
+| Aufruf | Wirkung |
+|---|---|
+| `POST uebersetzungen/anfordern` | Treffer sofort (`treffer`, `fehlt`); das Fehlende übersetzt ein Lauf (`lauf`, leer: nichts zu tun, Grund in `meldung`) |
+| `GET laeufe/<lauf>?ab=<marke>&warten_s=25` | was seit der Marke fertig wurde (`treffer`, `weiter` als nächste Marke), `zustand` (`laeuft`, `fertig`, `fehler`, `abgebrochen`), je unbrauchbarem Text der Grund in `fehler`; hält, bis es Neues gibt |
+| `DELETE laeufe/<lauf>` | hält den Lauf an, auch seine Aufträge; Fertiges bleibt im Bestand |
+| `POST uebersetzungen/abrufen` | nur Treffer, rechnet nie |
+| `POST uebersetzungen/speichern` | eigene Übersetzungen ablegen |
+| `bereiche`, `quellen`, `quellen/<kennung>/texte`, `loeschen/vorschau`, `loeschen`, `auftraege` | Übersicht und Löschen, nur für Verwalter (Einstellung `zugang.verwalter` im Übersetzer) |
+
+Körper von `anfordern`: `richtung` (`von`, `nach`, wahlweise `fachgebiet`), `texte` (`nr`, `text`, wahlweise `format`
+`vorformatiert` und `abschnitt`), wahlweise `quelle` (`art`, `adresse`, `titel`) und `titel`. Ohne `quelle` wird nicht
+vermerkt, woher ein Text stammt. Fragt fünf Minuten niemand nach einem Lauf, hält er an.
+
+- **Aufträge:** Fehlendes bestellt der Übersetzer als Anwendung "Übersetzer" über `/v1/chat/completions`; der Titel
+  nennt die App, die Priorität ist ihre. Fehlt derselbe Text zwei Apps zugleich, rechnet ihn ein Modell einmal.
+- **Köpfe zum Übersetzer:** `X-Leitstelle-Anwendung` (Name, prozentkodiert) und `X-Leitstelle-Prioritaet`. Den Schlüssel
+  der App bekommt er nicht.
+- **Fehler:** 403 `faehigkeit_nicht_erlaubt`, 503 `kein_dienst` (nicht eingerichtet) oder `dienst_nicht_erreichbar`.
+  Absagen des Übersetzers an die App (403, 404, 409, 413, 422) kommen unverändert mit `detail`.
+
 ## 7. Fehler und Gründe
 
 Gründe sind Wörter aus Listen, die Oberfläche übersetzt sie:

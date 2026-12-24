@@ -21,8 +21,20 @@ from ..ports.ablage.repositorien import Ablage
 from ..ports.agenten import Agentenvermittlung
 from ..ports.dienste import adapter_fabrik
 from ..ports.tresor import Tresor
+from ..ports.uebersetzer import Uebersetzer
 from ..ports.uhr import Systemuhr, Uhr
-from . import agent, fassade, kanal, verwaltung
+from . import agent, fassade, kanal, uebersetzer, verwaltung
+
+
+def _uebersetzer(konfig: Konfig, betrieb: Betrieb, transport: httpx.AsyncBaseTransport | None) -> Uebersetzer | None:
+    datei = konfig.uebersetzer_schluessel
+    if not konfig.uebersetzer_adresse:
+        return None
+    if not datei.is_file():
+        logging.getLogger("leitstelle").warning("Übersetzer nicht angeschlossen: %s fehlt", datei)
+        return None
+    return Uebersetzer(konfig.uebersetzer_adresse, datei.read_text(encoding="utf-8").strip(), takt_s=konfig.uebersetzer_takt_s,
+                       verbindung_s=konfig.verbindung_s, ca_datei=konfig.ca_datei, transport=transport, geaendert=betrieb.geaendert)
 
 
 def erstellen(konfig: Konfig | None = None, uhr: Uhr | None = None, transport: httpx.AsyncBaseTransport | None = None, mit_takt: bool = True) -> FastAPI:
@@ -40,11 +52,16 @@ def erstellen(konfig: Konfig | None = None, uhr: Uhr | None = None, transport: h
         app.state.konfig, app.state.bus, app.state.betrieb = konfig, bus, betrieb
         app.state.vermittlung = Vermittlung(betrieb, konfig)
         app.state.verzeichnis = Verzeichnis(betrieb)
+        app.state.uebersetzer = betrieb.uebersetzer = _uebersetzer(konfig, betrieb, transport)
         await betrieb.starten(mit_schleife=mit_takt)
+        if betrieb.uebersetzer:
+            betrieb.uebersetzer.starten()
         logging.getLogger("leitstelle").info("Leitstelle %s bereit auf Port %s, Daten in %s", version(), konfig.port, konfig.daten)
         try:
             yield
         finally:
+            if betrieb.uebersetzer:
+                await betrieb.uebersetzer.beenden()
             await betrieb.beenden()
             await db.schliessen()
 
@@ -61,6 +78,7 @@ def erstellen(konfig: Konfig | None = None, uhr: Uhr | None = None, transport: h
         return {"zustand": "ok", "version": version()}
 
     app.include_router(fassade.router)
+    app.include_router(uebersetzer.router)
     app.include_router(verwaltung.router)
     app.include_router(kanal.router)
     app.include_router(agent.router)

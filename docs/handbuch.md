@@ -9,9 +9,10 @@ sicherung:
   - "keine (Stand 24.10.2026): das Werkzeug Sicherungen führt die Leitstelle als Lücke; Sicherung von Hand wie im Abschnitt Sicherung"
 schluessel_orte:
   - "Pi: `tresor.schluessel` im Datenordner; ohne ihn sind die im Tresor gespeicherten Schlüssel und Zugänge nicht lesbar"
+  - "Pi: `uebersetzer.schluessel` im Datenordner: App-Schlüssel der Kellerwolke für die App Leitstelle, mit dem der Übersetzer sie einlässt; ohne ihn ist der Übersetzer nicht angeschlossen (ersetzen: Zugang Leitstelle in der Kellerwolke erneuern)"
   - "Datenbank (verschlüsselt mit dem Tresor): Schlüssel der Anwendungen, der Knoten (Maschinenraum) und externer Anbieter"
 einrichten: einrichten.sh
-stand: ffbb054
+stand: ddcacca
 ---
 
 # Leitstelle
@@ -138,6 +139,17 @@ Leitstelle seinen Steckbrief und behält ihn.
 Probe: unter Dienste steht bei "Dienste auf <Mac>" das Programm "MOSS-Image · Bilderzeugung" (Modellname vorn, die
 Aufgabe klein dahinter); nach dem ersten Bild stehen dort und unter Modelle seine Grenzen (Modell, Kanten, Schritte,
 Bilder je Anfrage, Lizenz), und im Verlauf "Steckbrief von MOSS-Image gelesen".
+
+### 7. Übersetzer
+
+Der Übersetzer (NAS) führt den gemeinsamen Bestand aller Übersetzungen; Apps erreichen ihn nur über die Leitstelle
+(`/v1/uebersetzer/...`). Seine Adresse setzt das Ausrollen aus der privaten Wahrheit (`LEITSTELLE_UEBERSETZER_ADRESSE`). Aus der
+Sicherung liegt der Schlüssel schon da. Frisch: in der Kellerwolke den App-Zugang "Leitstelle" anlegen und den Schlüssel als
+`uebersetzer.schluessel` (Rechte 600) in den Datenordner legen, dann neu starten. Dem Übersetzer die Anwendung "Übersetzer"
+geben (Fähigkeit Text, Priorität dringend, 16 Aufträge gleichzeitig): er senkt jeden Auftrag auf den Vorrang der App, die ihn
+braucht.
+
+Probe: unter Dienste steht der Übersetzer als bereit, mit der Zahl seiner Texte.
 
 ## Sicherung und Rückspielen
 

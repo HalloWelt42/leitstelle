@@ -14,6 +14,7 @@ from ..protokoll.steckbrief import Steckbrief
 from ..kern.werte import (Auftragsart, Auftragszustand, Automatik, Betriebsmodus, Dienstzustand, Faehigkeit, Hintergrundstufe, Knotenzustand, Laeuferrolle, Lage,
                           Modellzustand, Zone)
 from ..ports.ablage.eintraege import DienstEintrag, Schritt
+from ..ports.uebersetzer import UebersetzerSicht
 from ..protokoll.knoten import Fremdzugriff, Fremdzugriffe, Messwerte
 from .betrieb import Betrieb
 from .umgehungen import Fremddeutung, deuten
@@ -333,6 +334,7 @@ class Lagebild(BaseModel):
     auftraege: list[AuftragSicht]
     anwendungen: list[AnwendungSicht]
     pruefung: PruefungSicht | None = None
+    uebersetzer: UebersetzerSicht | None = None   # Anschluss des Übersetzers; None: nicht eingerichtet
     massnahmen: list[Massnahme]
     meldungen: list[Meldung]
 
@@ -399,6 +401,7 @@ def lagebild(b: Betrieb) -> Lagebild:
     return Lagebild(version=version(), zeit_s=b.uhr.jetzt(), modus=v.betriebsmodus, hintergrund_erlaubt=v.hintergrund_erlaubt,
                     lage=b.kern.lage, lage_grund=b.kern.lage_grund, automatik=r.automatik, regelwerk=r,
                     knoten=knoten, dienste=dienste, modelle=modelle, auftraege=auftraege, anwendungen=anwendungen, pruefung=pruefung_sicht(b),
+                    uebersetzer=b.uebersetzer.sicht if b.uebersetzer else None,
                     massnahmen=list(b.massnahmen)[:20], meldungen=[Meldung(zeit_s=z, text=t) for z, t in list(b.meldungen)[:30]])
 
 

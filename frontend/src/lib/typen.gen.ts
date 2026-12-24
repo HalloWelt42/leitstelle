@@ -259,6 +259,7 @@ export interface Lagebild {
   auftraege: AuftragSicht[];
   anwendungen: AnwendungSicht[];
   pruefung: PruefungSicht | null;
+  uebersetzer: UebersetzerSicht | null;
   massnahmen: Massnahme[];
   meldungen: Meldung[];
 }
@@ -850,6 +851,20 @@ export interface PruefungSicht {
   akku_probe: {
     [k: string]: number;
   };
+}
+/**
+ * Der Anschluss in der Oberfläche.
+ *
+ * This interface was referenced by `Leitstelle`'s JSON-Schema
+ * via the `definition` "UebersetzerSicht".
+ */
+export interface UebersetzerSicht {
+  adresse: string;
+  zustand: Dienstzustand;
+  meldung?: string;
+  version?: string;
+  texte?: number;
+  platte_mb?: number;
 }
 /**
  * This interface was referenced by `Leitstelle`'s JSON-Schema

@@ -184,6 +184,20 @@
                   <button class="knopf klein gefahr-voll" onclick={async () => { if (await tun(() => api.dienstLoeschen(d.kennung), 'Dienst entfernt')) loeschen = null; }}>Ja, entfernen</button></div></div></td></tr>
             {/if}
           {/each}
+          {#if bild.uebersetzer}
+            {@const u = bild.uebersetzer}
+            <tr>
+              <td><b>Übersetzer</b><div class="leise klein zahl adresse">{u.adresse}</div>
+                {#if u.version}<div class="leise klein zahl">{u.version}</div>{/if}</td>
+              <td data-titel="Zustand"><Zustand art="dienst" wert={u.zustand} />
+                {#if u.meldung}<div class="leise klein" title={u.meldung}>{u.meldung}</div>{/if}
+                <div class="leise klein" title="Bekannte Texte kommen aus dem Bestand; nur Fehlendes rechnet ein Modell, als Auftrag der Anwendung Übersetzer">antwortet aus dem Bestand</div></td>
+              <td data-titel="Bestand" class="zahl" style="white-space: nowrap">{menge(u.texte)} <span class="leise">Texte</span></td>
+              <td data-titel="Plätze"><span class="leise klein">ohne Warteschlange</span></td>
+              <td data-titel="Zugang"><span class="leise klein">App-Schlüssel</span></td>
+              <td></td>
+            </tr>
+          {/if}
         </tbody>
       </table>
     {:else}

@@ -41,6 +41,7 @@ from ..ports.ablage.repositorien import Ablage
 from ..ports.dienste import AdapterFabrik, DienstAdapter, DienstFehler, ModellBericht, agent_adresse
 from ..ports.dienste.bilder import Bildablauf, bildablauf_waehlen
 from ..ports.tresor import Tresor, fingerabdruck
+from ..ports.uebersetzer import Uebersetzer
 from ..ports.uhr import Uhr
 from ..protokoll.knoten import Befehl, BefehlErgebnis, Befehlsart, Fremdzugriffe, KnotenLast, KnotenSchlaeft, Selbstauskunft
 from ..protokoll.steckbrief import Bildsteckbrief, Messwerte, Steckbrief
@@ -205,6 +206,7 @@ class Betrieb:
         self._zuletzt_gesehen_s: dict[str, float] = {}   # je Dienst: wann sein Bestand zuletzt gelesen wurde (für fremde Bewegungen)
         self._letzte_umschichtung = 0.0
         self.aenderung = 0                  # zählt Änderungen; das Lagebild wird nur bei Änderung neu gesendet
+        self.uebersetzer: Uebersetzer | None = None      # Anschluss des Übersetzers (UEB-2), gesetzt beim Zusammenbau; None: nicht eingerichtet
 
     # ── Start und Ende ───────────────────────────────────────────────────
     async def starten(self, mit_schleife: bool = True) -> None:

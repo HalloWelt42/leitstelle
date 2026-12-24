@@ -14,6 +14,8 @@ services:
       LEITSTELLE_VORSCHALTUNG: '["${LEITSTELLE_VORNE_IP:-10.201.53.2}"]'
       # Hausstelle: die Durchleitungen der Maschinenräume sprechen TLS mit ihren Zertifikaten (HELF-166)
       LEITSTELLE_CA_DATEI: /zertifikate/rootCA.pem
+      # Übersetzer mit dem gemeinsamen Übersetzungsspeicher (UEB-2); leer: nicht angeschlossen. Schlüssel: uebersetzer.schluessel im Datenordner
+      LEITSTELLE_UEBERSETZER_ADRESSE: ${LEITSTELLE_UEBERSETZER_ADRESSE:-}
     networks: [innen]
     volumes:
       - ${LEITSTELLE_DATENORDNER:-./daten}:/daten
