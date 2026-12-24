@@ -601,10 +601,15 @@ Der Übersetzer führt den gemeinsamen Bestand aller Übersetzungen. Eine App sc
 | `DELETE laeufe/<lauf>` | hält den Lauf an, auch seine Aufträge; Fertiges bleibt im Bestand |
 | `POST uebersetzungen/abrufen` | nur Treffer, rechnet nie |
 | `POST uebersetzungen/speichern` | eigene Übersetzungen ablegen |
+| `GET einordnungen/auswahl?nach=de` | was eine App zur Wahl anbietet: `textarten`, `fachgebiete`, `toene`, `sprachen` |
+| `POST einordnungen` | Voranalyse: die KI bestimmt aus `texte` Sprache, Textart, Fachgebiet, Ton und Begriffe; mit `quelle` wird sie dort gemerkt, `neu` rechnet trotzdem |
+| `GET einordnungen/<kennung>?warten_s=25`, `DELETE einordnungen/<kennung>` | auf die Voranalyse warten, sie anhalten |
 | `bereiche`, `quellen`, `quellen/<kennung>/texte`, `loeschen/vorschau`, `loeschen`, `auftraege` | Übersicht und Löschen, nur für Verwalter (Einstellung `zugang.verwalter` im Übersetzer) |
 
 Körper von `anfordern`: `richtung` (`von`, `nach`, wahlweise `fachgebiet`), `texte` (`nr`, `text`, wahlweise `format`
-`vorformatiert` und `abschnitt`), wahlweise `quelle` (`art`, `adresse`, `titel`) und `titel`. Ohne `quelle` wird nicht
+`vorformatiert` und `abschnitt`), wahlweise `quelle` (`art`, `adresse`, `titel`), `hinweise` (`textart`, `ton`, `begriffe` mit `original` und
+`uebersetzung`; sie gehören zum Schlüssel eines Textes, Begriffe nur, wo sie vorkommen), `privat` (nichts davon wird
+aufgehoben) und `titel`. Ohne `quelle` wird nicht
 vermerkt, woher ein Text stammt. Fragt fünf Minuten niemand nach einem Lauf, hält er an.
 
 - **Aufträge:** Fehlendes bestellt der Übersetzer als Anwendung "Übersetzer" über `/v1/chat/completions`; der Titel
