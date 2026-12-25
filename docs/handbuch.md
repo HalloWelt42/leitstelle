@@ -26,7 +26,7 @@ den Speicher, lädt und entlädt Modelle und hält Dienste über den [[Maschinen
 Die Oberfläche zeigt live, wer was rechnet und wer wartet. In Kopfzeile und Tab-Titel heißt sie "Leitstelle ·
 KI-Vermittlung".
 
-Ohne Leitstelle bekommen [[Fundus]], [[Assistent]], [[Vertonung]], [[Transkription]] und die übrigen Apps keine KI:
+Ohne Leitstelle bekommen [[Fundus]], [[Assistent]], [[Vertonung]] und die übrigen Apps keine KI:
 keine Antworten, keine Einbettung, keine Stimme, kein Hören, keine Bilder. Die Bilddienste des [[Bildwerk]] (je
 Bildmodell ein Programm im Maschinenraum) startet sie, wenn eine App ein Bild verlangt, und prüft jede Anfrage vorher
 mit dem Steckbrief des Modells (Größen, Schritte, Anzahl).
