@@ -306,6 +306,7 @@ Für Anwendungen ohne Umbau. Basisadresse mit oder ohne `/v1` wird angenommen.
 | `GET /v1/models` | `frage.modelle` | listet alle registrierten Modellfamilien, auch ungeladene, gesperrte und derzeit nicht erreichbare; Zustand im Feld `x-leitstelle` (Name, Aufgabe bei Diensten des Maschinenraums, geladen, Knoten, Zone) und dort der Steckbrief (4.8) |
 | `GET /v1/steckbriefe` | Selbstauskunft (4.8) | Steckbriefe aller registrierten Modelle mit getrenntem `aufruf_erlaubt`; Filter `faehigkeit`, `eignung`, `sprache` |
 | `POST /v1/chat/completions` | `auftrag.anlegen` (text) | Streaming als SSE im OpenAI-Format; `usage` am Ende; `model` ist Pflicht (Name, Alias oder Instanz), `alternativen` (höchstens 8) die Ausweichliste der Anwendung, geht nicht an den Dienst; fehlt `model`, 400 `modell_fehlt` mit `error.x-leitstelle.modelle` |
+| `POST /v1/completions` | `auftrag.anlegen` (text) | roher Text ohne Chatvorlage, etwa um Lücken im Code zu füllen: `prompt` geht unverändert an das Modell, samt den Zeichen, die es dafür kennt; sonst alles wie beim Chat, die Antwort trägt `text` statt einer Nachricht |
 | `POST /v1/embeddings` | `auftrag.anlegen` (einbettung) | `model` ist Pflicht wie beim Chat; Alternativen nur mit gleichem Vektorraum nennen (Einbettungen sind modellgebunden) |
 | `POST /v1/audio/transcriptions` | `auftrag.anlegen` (hoeren) | multipart; lange Dateien laufen als Hintergrund-Auftrag, Antwort erst am Ende |
 | `POST /v1/audio/speech` | `auftrag.anlegen` (stimme) | Audio-Stream |

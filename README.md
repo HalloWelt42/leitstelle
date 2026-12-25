@@ -48,7 +48,7 @@ KI-Dienste, Stellwerk · App-Steuerung. Bei der Leitstelle stehen Name und Kurzz
 
 ## Was sie kann
 
-- **Fassade im OpenAI-Format** (`/v1/chat/completions` mit und ohne Strom, `/v1/embeddings`, `/v1/images/generations`,
+- **Fassade im OpenAI-Format** (`/v1/chat/completions` und `/v1/completions` mit und ohne Strom, `/v1/embeddings`, `/v1/images/generations`,
   `/v1/models`, dazu die Modelllisten des Läufers nachgebildet). Wartet ein Auftrag, kommen Hinweiszeilen statt
   Zeitüberschreitung; ein Abbruch liefert den bisherigen Text.
 - **Bilddienste** wie die des [Bildwerks](https://github.com/HalloWelt42/bildwerk) (je Bildmodell ein Programm im

@@ -27,7 +27,7 @@ from ..fach.auskunft import einschaetzung, lageauskunft
 from ..fach.bildablage import ist_archiv
 from ..fach.einordnen import einordnen
 from ..fach.fehler import Ablehnung, fehler_inhalt
-from ..fach.vermittlung import Bilderzeugung, Vorgang, Wartet
+from ..fach.vermittlung import ROHTEXT, Bilderzeugung, Vorgang, Wartet
 from ..kern.modelle import Modell
 from ..kern.werte import GIB, WORT, Auftragsart, Auftragszustand, Dienstzustand, Eignung, Faehigkeit, Modellzustand, Prioritaet, Zone
 from ..ports.ablage.eintraege import Adapterart
@@ -231,6 +231,11 @@ async def _vermitteln(request: Request, pfad: str, faehigkeit: Faehigkeit) -> Re
 
 async def chat(request: Request) -> Response:
     return await _vermitteln(request, "/v1/chat/completions", Faehigkeit.TEXT)
+
+
+async def vervollstaendigung(request: Request) -> Response:
+    """Roher Text ohne Chatvorlage (LS-41): etwa Lücken im Code füllen, mit den Zeichen, die das Modell dafür kennt."""
+    return await _vermitteln(request, ROHTEXT, Faehigkeit.TEXT)
 
 
 async def einbettung(request: Request) -> Response:
@@ -483,6 +488,7 @@ router.add_api_route("/v1/dienste/{name}/{pfad:path}", dienst, methods=["GET", "
 
 for basis in ("/v1", ""):     # Basisadresse mit oder ohne /v1
     router.add_api_route(f"{basis}/chat/completions", chat, methods=["POST"], include_in_schema=basis == "/v1", name=f"chat{basis or '_ohne_v1'}")
+    router.add_api_route(f"{basis}/completions", vervollstaendigung, methods=["POST"], include_in_schema=basis == "/v1", name=f"vervollstaendigung{basis or '_ohne_v1'}")
     router.add_api_route(f"{basis}/embeddings", einbettung, methods=["POST"], include_in_schema=basis == "/v1", name=f"einbettung{basis or '_ohne_v1'}")
     router.add_api_route(f"{basis}/images/generations", bilder, methods=["POST"], include_in_schema=basis == "/v1", name=f"bilder{basis or '_ohne_v1'}")
     router.add_api_route(f"{basis}/images/edits", bearbeiten, methods=["POST"], include_in_schema=basis == "/v1", name=f"bearbeiten{basis or '_ohne_v1'}")

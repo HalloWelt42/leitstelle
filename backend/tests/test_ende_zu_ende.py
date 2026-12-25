@@ -153,6 +153,39 @@ async def test_e03_einbettung_und_modellliste(tmp_path):
         assert {m["id"]: m["type"] for m in v0}["text-embedding-bge-m3"] == "embeddings"
 
 
+async def test_e27_vervollstaendigung_reicht_rohen_text_durch(tmp_path):
+    """LS-41: `/v1/completions` geht wie der Chat durch die Leitstelle (Modellwahl, Messung, Verlauf, Abbruch), der Text
+    und die Zeichen zum Lückenfüllen kommen unverändert beim Läufer an."""
+    async with aufbau(tmp_path) as (c, anw, lage, _):
+        frage = {"model": "qwen/qwen3-next-80b", "alternativen": ["zai-org/glm-4.6v-flash"], "prompt": "<|fim_prefix|>def a():\n<|fim_suffix|><|fim_middle|>",
+                 "max_tokens": 64, "stop": ["<|file_sep|>"]}
+        r = await anw.post("/completions", json=frage)
+        assert r.status_code == 200 and r.json()["choices"][0]["text"] == "Stück0 Stück1 Stück2 Stück3 Stück4 "
+        assert r.headers["x-leitstelle-modell"] == "Qwen3 Next 80B"
+        assert lage.anfragen[-1] == {**{k: w for k, w in frage.items() if k != "alternativen"}, "model": "qwen/qwen3-next-80b"}
+
+        r = await anw.post("/completions", json={**frage, "stream": True})
+        teile = _sse(r.text)
+        assert "".join(t["choices"][0]["text"] for t in teile) == "Stück0 Stück1 Stück2 Stück3 Stück4 "
+        auftrag = r.headers["x-leitstelle-auftrag"]
+        await _warte_bis(lambda: _zustand(c, auftrag, "fertig"))
+        e = (await c.get(f"/api/auftraege/{auftrag}")).json()
+        assert e["token_aus"] == 5 and e["erstes_stueck_s"] is not None and e["teilergebnis_zeichen"] == 35
+
+        assert (await anw.post("/completions", json={"prompt": "a"})).json()["error"]["code"] == "modell_fehlt"
+
+        lage.stuecke, lage.stueck_pause_s = 200, 0.05
+        async with anw.stream("POST", "/completions", json={**frage, "stream": True}) as r:
+            zeilen = []
+            async for z in r.aiter_lines():
+                zeilen.append(z)
+                if len(zeilen) == 10:
+                    await c.post(f"/api/auftraege/{r.headers['x-leitstelle-auftrag']}/stoppen", json={"modus": "sofort", "grund": "Test"})
+        ende = _sse("\n".join(zeilen))[-1]
+        assert ende["object"] == "text_completion" and ende["choices"][0] == {"index": 0, "text": "", "finish_reason": "leitstelle_abbruch"}
+        assert ende["x-leitstelle"]["teilergebnis_zeichen"] > 0
+
+
 async def test_e04_ablehnungen_mit_status_und_grund(tmp_path):
     async with aufbau(tmp_path) as (c, anw, lage, _):
         r = await anw.post("/chat/completions", json={"model": "gibt-es-nicht", "messages": []})

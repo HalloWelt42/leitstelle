@@ -38,8 +38,8 @@ TOKEN_JE_NACHRICHT = 4              # Rahmen je Nachricht (Rolle, Trennzeichen)
 
 
 def token_schaetzen(koerper: dict[str, Any]) -> tuple[int, int]:
-    """Token einer Anfrage im OpenAI-Format, geschätzt aus der Länge: hinein aus Nachrichten, Werkzeugen und Eingabe
-    (Einbettung), heraus höchstens `max_completion_tokens` oder `max_tokens`, sonst 0 (nicht bekannt)."""
+    """Token einer Anfrage im OpenAI-Format, geschätzt aus der Länge: hinein aus Nachrichten, Werkzeugen, Eingabe
+    (Einbettung) und rohem Text (Vervollständigung), heraus höchstens `max_completion_tokens` oder `max_tokens`, sonst 0 (nicht bekannt)."""
     zeichen = bilder = nachrichten = 0
     for n in koerper.get("messages") or []:
         nachrichten += 1
@@ -54,11 +54,22 @@ def token_schaetzen(koerper: dict[str, Any]) -> tuple[int, int]:
                 bilder += 1
     if koerper.get("tools"):
         zeichen += len(json.dumps(koerper["tools"], ensure_ascii=False))
-    eingabe = koerper.get("input")
-    for t in [eingabe] if isinstance(eingabe, str) else eingabe if isinstance(eingabe, list) else []:
-        zeichen += len(t) if isinstance(t, str) else 0
+    for feld in ("input", "prompt", "suffix"):
+        eingabe = koerper.get(feld)
+        for t in [eingabe] if isinstance(eingabe, str) else eingabe if isinstance(eingabe, list) else []:
+            zeichen += len(t) if isinstance(t, str) else 0
     aus = koerper.get("max_completion_tokens") or koerper.get("max_tokens") or 0
     return -(-zeichen // ZEICHEN_JE_TOKEN) + bilder * TOKEN_JE_BILD + nachrichten * TOKEN_JE_NACHRICHT, int(aus) if isinstance(aus, (int, float)) else 0
+
+
+ROHTEXT = "/v1/completions"
+
+
+def leeres_stueck(pfad: str) -> dict[str, Any]:
+    """Ein Stück des Stroms ohne Text, in der Form des Weges: Chat trägt `delta`, die Vervollständigung `text`."""
+    if pfad == ROHTEXT:
+        return {"object": "text_completion", "choices": [{"index": 0, "text": "", "finish_reason": None}]}
+    return {"object": "chat.completion.chunk", "choices": [{"index": 0, "delta": {}, "finish_reason": None}]}
 
 
 def warte_s_aus(kopf: dict[str, str]) -> float:
@@ -208,7 +219,7 @@ class Vermittlung:
         try:
             antwort = await self._bis_ende(b.adapter[a.dienst or ""].anfrage(pfad, anfrage), v.lauf)
         except _Abbruch:
-            yield self._abbruch_ende(v, strom)
+            yield self._abbruch_ende(v, strom, pfad)
             return
         except DienstFehler as f:
             if (grund := self._speicherabbruch(v, f)) is not None:
@@ -280,7 +291,7 @@ class Vermittlung:
                 raise _Abbruch()
             self._abschliessen(v, Auftragszustand.FERTIG)
         except _Abbruch:
-            yield self._abbruch_ende(v, strom)
+            yield self._abbruch_ende(v, strom, pfad)
         finally:
             await antwort.schliessen()
 
@@ -353,7 +364,7 @@ class Vermittlung:
         befund: Schleifenbefund | None = None
         for wahl in teil.get("choices") or []:
             delta = wahl.get("delta") or {}
-            antwort, denken = delta.get("content") or "", delta.get("reasoning_content") or delta.get("reasoning") or ""
+            antwort, denken = delta.get("content") or wahl.get("text") or "", delta.get("reasoning_content") or delta.get("reasoning") or ""
             if antwort or denken:
                 if v.messung.erstes_stueck_s is None:
                     v.messung.erstes_stueck_s = self.betrieb.uhr.jetzt() - start
@@ -383,15 +394,15 @@ class Vermittlung:
         v.messung.token_ein = usage.get("prompt_tokens")
         v.messung.token_aus = usage.get("completion_tokens")
 
-    def _abbruch_ende(self, v: Vorgang, strom: bool) -> bytes:
+    def _abbruch_ende(self, v: Vorgang, strom: bool, pfad: str) -> bytes:
         lauf = v.lauf
         self._abschliessen(v, Auftragszustand.ABGEBROCHEN, lauf.grund or "nutzer", lauf.begruendung)
         if not strom:
             return json.dumps({"error": fehler_inhalt(lauf.grund or "nutzer", lauf.begruendung, lauf.zusatz)}).encode()
-        ende = {"id": f"leitstelle-{v.auftrag.kennung}", "object": "chat.completion.chunk", "model": v.modellname,
-                "choices": [{"index": 0, "delta": {}, "finish_reason": "leitstelle_abbruch"}],
+        ende = {"id": f"leitstelle-{v.auftrag.kennung}", "model": v.modellname, **leeres_stueck(pfad),
                 "x-leitstelle": {"grund": lauf.grund, "begruendung": lauf.begruendung, "teilergebnis_zeichen": v.messung.teilergebnis_zeichen,
                                  **(lauf.zusatz.model_dump(mode="json") if lauf.zusatz else {})}}
+        ende["choices"][0]["finish_reason"] = "leitstelle_abbruch"
         return f"data: {json.dumps(ende, ensure_ascii=False)}\n\ndata: [DONE]\n\n".encode()
 
     @staticmethod

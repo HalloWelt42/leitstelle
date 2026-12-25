@@ -366,6 +366,7 @@ OpenAI-Schnittstelle kennt. Rechner, Dienst und Anwendung werden über die Verwa
 | E24 | Mehrfach (Schlagworte) und Stufe | je Möglichkeit ein Ja-Nein-Aufruf, Wahl alle ab 50 %; Stufe mit erwarteter Stufe `mittel` |
 | E25 | Unpassende Fragen, App ohne Recht, denkendes Modell | 400 mit deutschem Satz, nichts eingereiht; 403 `faehigkeit_nicht_erlaubt`; 404 `kein_modell` für ein denkendes Modell |
 | E26 | Das Modell antwortet mit nichts Passendem | 502 `dienst_fehler` mit Grund, nie eine geratene Wahl |
+| E27 | Roher Text über `/v1/completions` (LS-41) | `prompt` mit Sonderzeichen unverändert beim Läufer, `alternativen` bleibt bei der Leitstelle, Messung und Verlauf wie beim Chat, Abbruch liefert ein Endstück mit `text`; ohne `model` 400 |
 
 ## 3a. Knoten-Agent (`test_knoten_agent.py`; A07 bis A10 im Repo des Maschinenraums, `tests/test_dienste.py`)
 

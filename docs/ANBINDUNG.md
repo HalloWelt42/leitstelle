@@ -60,7 +60,8 @@ Die Anwendung ändert nur die Adresse ihres Modell-Läufers und bekommt einen Sc
 
 ### 2.2 Was die Fassade zusagt
 
-- Gleiche Antwortform wie der Läufer: `chat/completions` mit und ohne Streaming, `embeddings`,
+- Gleiche Antwortform wie der Läufer: `chat/completions` und `completions` (roher Text ohne Chatvorlage, etwa zum
+  Lückenfüllen im Code) mit und ohne Streaming, `embeddings`,
   `audio/transcriptions`, `audio/speech`, `images/generations`; `usage` am Ende.
 - `GET /api/v0/models` und `GET /api/v1/models` werden nachgebildet (Feld `state`,
   `loaded_instances`) mit dem echten Ladezustand des Verbunds, weil TubeVault, Federflink und Kiste genau

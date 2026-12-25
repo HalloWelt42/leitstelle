@@ -1,7 +1,7 @@
 """Schein-Läufer: bildet die Schnittstelle des Modell-Läufers nach, wie sie am echten Gerät gemessen wurde.
 
 Native Schnittstelle `/api/v1/models` mit Laden (Speichergrenze, Ladezeit) und Entladen per Instanz,
-OpenAI-Schnittstelle `/v1/chat/completions` (mit und ohne Strom) und `/v1/embeddings`, dazu `/schein/sprechen`
+OpenAI-Schnittstelle `/v1/chat/completions` und `/v1/completions` (mit und ohne Strom) und `/v1/embeddings`, dazu `/schein/sprechen`
 wie ein Dienst mit eigener Schnittstelle für die Dienstfassade. Anders als der echte Läufer lädt er nie von
 selbst: wer ein nicht geladenes Modell anspricht, bekommt 400. So fällt auf, wenn die Leitstelle das Laden vergisst.
 Mit `aus` antwortet er auf alles mit 503, wie ein Läufer auf einem schlafenden Rechner; `aufrufe` zählt jede Anfrage.
@@ -198,6 +198,30 @@ def schein_laeufer(lage: Lage | None = None) -> FastAPI:
                 L().gleichzeitig -= 1
                 if not fertig:
                     L().abgebrochen += 1
+
+        return StreamingResponse(strom(), media_type="text/event-stream")
+
+    @app.post("/v1/completions")
+    async def vervollstaendigung(anfrage: Request):
+        """Roher Text: die Antwort trägt `text` statt einer Nachricht."""
+        koerper = await anfrage.json()
+        L().anfragen.append(koerper)
+        m = L().modell_der_instanz(koerper.get("model", ""))
+        if m is None or not m.instanzen:
+            return JSONResponse({"error": {"message": f"Model {koerper.get('model')} is not loaded"}}, status_code=400)
+        stuecke = list(L().texte) if L().texte is not None else [f"Stück{i} " for i in range(L().stuecke)]
+        kopf = {"id": "cmpl-schein", "object": "text_completion", "model": koerper["model"]}
+        verbrauch = {"prompt_tokens": 7, "completion_tokens": len(stuecke), "total_tokens": 7 + len(stuecke)}
+        if not koerper.get("stream"):
+            await asyncio.sleep(L().stueck_pause_s * len(stuecke))
+            return {**kopf, "choices": [{"index": 0, "text": "".join(stuecke), "finish_reason": "stop"}], "usage": verbrauch}
+
+        async def strom():
+            for s in stuecke:
+                await asyncio.sleep(L().stueck_pause_s)
+                yield "data: " + json.dumps({**kopf, "choices": [{"index": 0, "text": s, "finish_reason": None}]}) + "\n\n"
+            yield "data: " + json.dumps({**kopf, "choices": [{"index": 0, "text": "", "finish_reason": "stop"}], "usage": verbrauch}) + "\n\n"
+            yield "data: [DONE]\n\n"
 
         return StreamingResponse(strom(), media_type="text/event-stream")
 
