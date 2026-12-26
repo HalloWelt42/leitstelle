@@ -79,6 +79,10 @@ Die Anwendung ändert nur die Adresse ihres Modell-Läufers und bekommt einen Sc
 - `X-Leitstelle-Halten`: so viele Sekunden (0 bis 99999, gedeckelt durch den Regelwert "Halten höchstens", Vorgabe 600) soll
   das Modell oder der Dienst nach diesem Auftrag geladen bleiben. Gilt nur gegen das Entladen nach Leerlauf, nicht gegen einen
   Auftrag, der den Platz braucht; 0 gibt einen früheren Antrag der App frei.
+- `X-Leitstelle-Hinweise: 1` bei `/v1/dienste/<name>/<pfad>`, wenn der Dienst selbst einen Strom liefert (Musik): fehlt der
+  Platz oder startet der Dienst noch, bekommt die Anwendung nach 1 s und dann alle 15 s den Kommentar `: wartet, <grund>, etwa
+  <n> s` (mit gebrauchten und freien GB), danach den Strom des Dienstes. Die Antwort beginnt sofort mit 200, ein Fehler kommt
+  als `data: {"error": ...}`. Ohne den Kopf wartet der Aufruf wie bisher ohne Meldung.
 - `X-Leitstelle-Extern`: Erlaubnisliste der Anwendung für externe Modelle (Namen durch Komma, prozentkodiert).
   Die Liste erweitert die Modellwahl nicht. Externe Modelle müssen ausdrücklich als `model` oder in
   `alternativen` im Auftrag stehen. Zusätzlich müssen Anwendung und Zone die externe Nutzung erlauben. Der Appkern liest die Liste aus der Einstellung "Ausweichen nach extern" der App.

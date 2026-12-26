@@ -16,6 +16,7 @@ import websockets
 from leitstelle.api.app import erstellen
 from leitstelle.fach import betrieb as betrieb_modul
 from leitstelle.kern.modelle import Regelwerk
+from leitstelle.kern.werte import Modellzustand
 from leitstelle.konfig import Konfig
 from leitstelle.ports.ablage.datenbank import Datenbank
 from leitstelle.ports.ablage.repositorien import Ablage
@@ -468,6 +469,36 @@ async def test_e16_anwendung_trennt_waehrend_der_durchleitung(tmp_path, monkeypa
         m = next(m for m in b.verbund.modelle.values() if m.familie == "qwen/qwen3-next-80b")
         assert m.auftraege_aktiv == 0 and m.zustand.value == "geladen", "das Modell ist wieder frei"
         await _warte_bis(lambda: _wahr(lage.abgebrochen == 1), 3.0)      # auch die Antwort des Dienstes ist geschlossen
+
+
+async def test_dienst_sagt_der_anwendung_warum_sie_wartet(tmp_path):
+    """HELF-729 (Nutzer 26.12.2026: "wenn der platz fehlt sollte leitstelle meldung rausgeben für das programm"): mit dem Kopf
+    `X-Leitstelle-Hinweise` nennt der Strom den Grund, solange der Platz fehlt, danach kommt die Antwort des Dienstes."""
+    async with aufbau(tmp_path) as (c, anw, lage, app):
+        b = app.state.betrieb
+        ziel, anderes = "qwen/qwen3-next-80b", "zai-org/glm-4.6v-flash"
+        m, belegt = (next(x for x in b.verbund.modelle.values() if x.familie == f) for f in (ziel, anderes))
+        knoten = b.verbund.knoten[b.verbund.dienste[m.dienst].knoten]
+        lage.modelle[ziel].instanzen.clear()
+        lage.modelle[anderes].instanzen.append(anderes)
+        await _warte_bis(lambda: _wahr(m.zustand == Modellzustand.FREI and belegt.im_speicher))
+        belegt.schutz_vorgabe = True                      # weicht nicht: für das Ziel fehlt der Platz
+        voll, knoten.budget_fest_gb = knoten.budget_fest_gb, m.gb + 1.0
+        zeilen: list[str] = []
+        async with anw.stream("POST", "dienste/qwen3-next-80b/schein/sprechen", content=b"x", headers={"X-Leitstelle-Hinweise": "1"}) as r:
+            assert r.status_code == 200
+            async for stueck in r.aiter_text():
+                zeilen.append(stueck)
+                if stueck.startswith(": wartet"):
+                    knoten.budget_fest_gb = voll
+        assert "GB passen nicht neben" in zeilen[0] and "GB frei" in zeilen[0], zeilen
+        assert not zeilen[-1].startswith(":"), "danach die Antwort des Dienstes"
+        # passt es nie, wird sofort mit dem Grund abgelehnt statt endlos zu warten
+        lage.modelle[ziel].instanzen.clear()
+        await _warte_bis(lambda: _wahr(m.zustand == Modellzustand.FREI))
+        knoten.budget_fest_gb = 1.0
+        r = await anw.post("dienste/qwen3-next-80b/schein/sprechen", content=b"x", headers={"X-Leitstelle-Hinweise": "1"})
+        assert r.status_code == 503 and '"modell_passt_nicht"' in r.text
 
 
 async def test_e19_einbettung_verstaerken_mit_weiteren_instanzen_des_laeufers(tmp_path):

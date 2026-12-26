@@ -432,7 +432,29 @@ async def _bilder_strom(request: Request, v: Vorgang, anfrage: BildAnfrage, seed
 # Köpfe, die nur einer Verbindung gelten oder die Leitstelle selbst auswertet
 OHNE_KOPF = {"host", "authorization", "content-length", "connection", "keep-alive", "transfer-encoding", "te", "trailer", "upgrade",
              "x-leitstelle-titel", "x-leitstelle-prioritaet", "x-leitstelle-arbeit", "x-leitstelle-extern", "x-leitstelle-instanz",
-             "x-leitstelle-art", "x-leitstelle-wichtig"}
+             "x-leitstelle-art", "x-leitstelle-wichtig", "x-leitstelle-hinweise"}
+
+
+async def _dienst_mit_hinweisen(request: Request, v: Vorgang, anfrage: Durchleitung) -> AsyncIterator[bytes]:
+    """Ein Dienst, der selbst einen Strom liefert (Musik), für Anwendungen mit dem Kopf `X-Leitstelle-Hinweise: 1`: solange der
+    Auftrag wartet (kein Platz, Dienst startet), sagen Kommentare warum; danach der Strom des Dienstes, unverändert. Der Status
+    ist da schon gesendet: ein Fehler kommt als `data:` mit `error`."""
+    verm = vermittlung(request)
+    try:
+        async for w in verm.warten(v, erster_nach_s=1.0):
+            yield _hinweis(w)
+        antwort = await verm.roh_anfragen(v, anfrage)
+        if antwort.status < 400:
+            async for stueck in verm.roh_strom(v, antwort):
+                yield stueck
+            return
+        text = b"".join([s async for s in verm.roh_strom(v, antwort)]).decode("utf-8", "replace")
+        fehler = fehler_inhalt("dienst_fehler", f"Der Dienst antwortet mit {antwort.status}: {text[:500]}")
+    except Ablehnung as a:
+        fehler = fehler_inhalt(a.grund, a.begruendung, a.zusatz)
+    finally:
+        verm.aufraeumen(v)
+    yield f"data: {json.dumps({'error': fehler}, ensure_ascii=False)}\n\n".encode()
 
 
 async def dienst(request: Request, name: str, pfad: str) -> Response:
@@ -460,6 +482,8 @@ async def dienst(request: Request, name: str, pfad: str) -> Response:
         return ablehnung_antwort(request, a)
     anfrage = Durchleitung(methode=request.method, pfad=pfad, abfrage=request.url.query, inhalt=inhalt,
                            kopf={k: w for k, w in request.headers.items() if k.lower() not in OHNE_KOPF})
+    if request.headers.get("x-leitstelle-hinweise") == "1":
+        return StreamingResponse(_dienst_mit_hinweisen(request, v, anfrage), media_type="text/event-stream", headers=_kopf(request, v))
     try:
         async with _solange_die_anwendung_wartet(request, v):
             async for _ in verm.warten(v):

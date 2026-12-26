@@ -167,11 +167,11 @@ class Vermittlung:
         self._abschliessen(v, Auftragszustand.ABGEBROCHEN, "anwendung", "Die Anwendung hat die Verbindung getrennt.")
 
     # ── Warten ───────────────────────────────────────────────────────────
-    async def warten(self, v: Vorgang) -> AsyncIterator[Wartet]:
-        """Bis Modell und Platz bereit sind; gibt alle `hinweis_s` den Stand. Ablehnung oder Abbruch als `Ablehnung` (auch
+    async def warten(self, v: Vorgang, erster_nach_s: float | None = None) -> AsyncIterator[Wartet]:
+        """Bis Modell und Platz bereit sind; gibt alle `hinweis_s` den Stand, den ersten auf Wunsch schon nach `erster_nach_s`. Ablehnung oder Abbruch als `Ablehnung` (auch
         wenn die Anwendung gegangen ist: das setzt die Fassade als Ende des Laufs)."""
         lauf = v.lauf
-        seit_hinweis = 0.0
+        seit_hinweis = 0.0 if erster_nach_s is None else self.konfig.hinweis_s - erster_nach_s
         while not lauf.freigabe.is_set():
             if lauf.ende.is_set():
                 a = v.auftrag
