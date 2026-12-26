@@ -27,7 +27,7 @@
       </div>
       <div class="frei" class:warn={s.frei_im_budget < 0}>
         <b>{gb(s.frei)}</b> <em>frei</em>
-        <span title="So viel darf die Leitstelle noch an Modellen laden, ohne Platz zu machen">{#if s.frei_im_budget < 0}über dem Budget{:else}<span class="zahl">{gb(s.frei_im_budget)}</span> im Budget{/if}</span>
+        <span title="So viel darf die Leitstelle noch an Modellen laden, ohne Platz zu machen">{#if s.frei_im_budget < 0}kein Platz für Modelle{:else}<span class="zahl">{gb(s.frei_im_budget)}</span> für Modelle{/if}</span>
       </div>
     </div>
   {/each}

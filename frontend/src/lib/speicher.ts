@@ -19,8 +19,9 @@ export interface Speicheranteile {
 
 export function speicheranteile(k: KnotenSicht, modelle: ModellSicht[]): Speicheranteile {
   const geladen = modelle.filter((m) => m.knoten === k.kennung && m.zustand !== 'frei');
-  const vektor = geladen.filter(istVektorspeicher).reduce((s, m) => s + m.gb, 0);
-  const alle = geladen.reduce((s, m) => s + m.gb, 0);
+  const belegt = (m: ModellSicht) => m.gb_jetzt ?? m.gb;   // was es wirklich belegt, nicht sein Bedarf (HELF-724)
+  const vektor = geladen.filter(istVektorspeicher).reduce((s, m) => s + belegt(m), 0);
+  const alle = geladen.reduce((s, m) => s + belegt(m), 0);
   const system = systemteile(k);
   return {
     gesamt: k.speicher_gb, modelle: alle - vektor, vektor, apps: system.apps, system: system.rest,

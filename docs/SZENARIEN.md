@@ -24,7 +24,8 @@ cd backend && .venv/bin/python -m pytest -k s34     # ein Szenario
 | pi-archiv | Pi Archiv | heim | 8 GB | 2 GB | 6 GB | keine Modelle |
 | server-fern | Server Helsinki | fern | 8 GB | 3 GB | 5 GB | keine Modelle |
 
-Budget = Speicher minus dem Größeren aus Reserve (18 GB) und System, oder ein fester Wert je Knoten.
+Budget = Speicher minus dem Größeren aus Reserve (18 GB) und System, oder ein fester Wert je Knoten. Das gilt ohne Messung wie
+hier im Schein-Verbund; misst ein Maschinenraum, zählt der wirklich freie Speicher (ARBEITSLOGIK).
 
 ### Anbindungen (Dienste)
 
@@ -73,7 +74,7 @@ echte App `model` und `alternativen` schickt. Eine App ohne Wahl für die Fähig
 
 | Regel | Vorgabe | Bedeutung |
 |---|---|---|
-| Reserve je Knoten | 18 GB | bleibt dem System, wenn kein festes Budget gesetzt ist |
+| Reserve je Knoten | 18 GB | bleibt dem System, wenn niemand misst und kein festes Budget gesetzt ist |
 | Schutzgrenze | 10 Milliarden Parameter | darunter wird nie entladen (Wunsch des Nutzers) |
 | Mindestverweildauer | 600 s | frisch Geladenes weicht nicht |
 | Bedarfsfrist | 60 s | so lange muss ein Modell ohne Auftrag sein, bevor es einem Wartenden weicht |

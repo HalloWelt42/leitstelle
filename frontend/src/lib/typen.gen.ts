@@ -282,6 +282,7 @@ export interface Regelwerk {
   grafik_reserve_gb: number;
   grafik_anteil_ohne_messung: number;
   speicher_rest_gb: number;
+  notbremse_ab_prozent: number;
   messung_gilt_s: number;
   ladefrist_s: number;
   bedarfsfrist_s: number;
@@ -562,9 +563,12 @@ export interface Echtlage {
   alter_s: number;
   frei_speicher_gb: number;
   frei_grafik_gb: number | null;
+  frei_fest_gb: number | null;
+  wachstum_gb: number;
   nachzutragen_gb: number;
   gutschrift_gb: number;
   druck: Speicherdruck | null;
+  notfall?: string | null;
 }
 /**
  * This interface was referenced by `Leitstelle`'s JSON-Schema

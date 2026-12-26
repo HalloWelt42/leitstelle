@@ -2,15 +2,21 @@
 
 Auslöser war ein Absturz im Grafiktreiber des großen Mac: die Leitstelle rechnete mit Gesamtspeicher minus Reserve
 (rund 110 GB), die empfohlene Arbeitsmenge der Grafik liegt aber bei 96 GiB, und beim schnellen Wechsel zählte Speicher,
-der beim Entladen noch nicht freigegeben war, schon als frei. Darum gibt es hier zwei Sichten, und die strengere gilt:
+der beim Entladen noch nicht freigegeben war, schon als frei. Es entscheidet, was wirklich frei ist (HELF-724):
 
-- Rechnerisch: das Budget minus dem verplanten Speicher (geladene, rechnende und ladende Modelle). Das Budget ist das
-  Kleinere aus "Speicher minus Reserve" (oder festem Budget) und "Grafikgrenze minus Grafikreserve". Die Grafikgrenze
-  misst der Maschinenraum; ohne Messung gilt ein vorsichtiger Anteil des Speichers. Die Grafikreserve ist ein Anteil der
-  Grenze mit einer Untergrenze: was beim Rechnen über die Modelldateien hinaus wächst, wächst mit dem Geladenen.
-- Echt: die letzte Messung des Maschinenraums (belegter Speicher, belegter Grafikspeicher aller Programme,
-  Speicherdruck), abzüglich dessen, was seit der Messung geladen wurde oder lädt. Sie sieht auch, was die Leitstelle
-  nicht kennt: fremde Programme, von außen geladene Modelle, noch nicht freigegebenen Speicher.
+- Gemessen: Wo der Maschinenraum misst, zählt allein die letzte Messung (belegter Speicher, belegter Grafikspeicher aller
+  Programme, Speicherdruck), abzüglich einer kleinen Toleranz, dessen, was seit der Messung geladen wurde oder lädt, und
+  dessen, um was rechnende Modelle bis zu ihrem Bedarf noch wachsen. Sie sieht auch, was die Leitstelle nicht kennt:
+  fremde Programme, von außen geladene Modelle, noch nicht freigegebenen Speicher. Zeigt sie weniger, als die bekannten
+  Modelle selbst belegen, gilt das Höhere. Ein Bedarf, den ein ruhendes Modell gerade nicht belegt, sperrt nichts.
+- Rechnerisch: nur ohne gültige Messung. Das Budget minus dem Bedarf aller geladenen und ladenden Modelle, höchstens was
+  neben der Schätzung für System und Programme übrig ist.
+
+Das Budget ist die Höchstmenge für alle Modelle zusammen: die Grafikgrenze minus Grafikreserve, der Speicher minus Toleranz
+(ohne Messung minus Reserve oder System) oder ein festes Budget, das ein Mensch gesetzt hat; das Kleinste gilt. Auf einem
+Rechner, der misst, hängt es nie davon ab, was System und Programme gerade belegen. Die Grafikgrenze misst der Maschinenraum; ohne
+Messung gilt ein vorsichtiger Anteil des Speichers. Die Grafikreserve ist ein Anteil der Grenze mit einer Untergrenze: was
+beim Rechnen über die Modelldateien hinaus wächst, wächst mit dem Geladenen.
 
 Ein Modell, das entladen wird, ist für die Planung schon frei (sonst entlüde sie für dieselbe Ladung immer mehr); die
 Ladung selbst startet aber erst, wenn das Entladen bestätigt ist und eine Messung danach den Platz zeigt
@@ -21,12 +27,13 @@ die Leitstelle nicht selbst geladen hat. Reine Funktionen über den Verbund; die
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from typing import TYPE_CHECKING
 
 from pydantic import BaseModel
 
 from .text import aufzaehlung, komma
-from .werte import Grenzquelle, Modellzustand, Speicherdruck
+from .werte import Faehigkeit, Grenzquelle, Modellzustand, Speicherdruck
 
 if TYPE_CHECKING:
     from .modelle import Knoten, Modell, Verbund
@@ -71,7 +78,7 @@ class Budget(BaseModel):
     gb: float
     quelle: Grenzquelle               # die Grenze, die bindet
     text: str                         # für Menschen: "Grafikgrenze 96,0 GB gemessen minus Grafikreserve 8,0 GB"
-    speicher_gb: float                # Speicher minus Reserve oder festes Budget
+    speicher_gb: float                # Speicher minus Toleranz (ohne Messung: Reserve oder System) oder festes Budget
     speicher_quelle: Grenzquelle
     grafik_grenze_gb: float | None    # None: keine Grafikgrenze (siehe grafik_grenze)
     grafik_quelle: Grenzquelle
@@ -83,27 +90,30 @@ class Echtlage(BaseModel):
     """Die echte Sicht aus einer gültigen Messung."""
 
     alter_s: float
-    frei_speicher_gb: float           # Speicher frei laut Messung, minus "echt frei nach dem Laden" und Nachzutragendem
-    frei_grafik_gb: float | None      # Grafikgrenze minus Grafikreserve minus belegtem Grafikspeicher und Nachzutragendem
+    frei_speicher_gb: float           # Speicher frei laut Messung, minus Toleranz, Nachzutragendem und Wachstum
+    frei_grafik_gb: float | None      # Grafikgrenze minus Grafikreserve minus belegtem Grafikspeicher, Nachzutragendem und Wachstum
+    frei_fest_gb: float | None        # festes Budget minus dem, was Modelle wirklich belegen; None: keines gesetzt
+    wachstum_gb: float                # so viel wachsen rechnende Modelle noch bis zu ihrem Bedarf
     nachzutragen_gb: float            # seit der Messung geladen oder ladend: steckt noch nicht in ihr
     gutschrift_gb: float              # entladen, steckt aber noch in der Messung
     druck: Speicherdruck | None
+    notfall: str | None = None        # der Speicher läuft voll (Notbremse): bis das vorbei ist, lädt nichts
 
     @property
     def frei_gb(self) -> float:
-        """Was echt frei ist, ohne Gutschrift; bei Speicherdruck nichts."""
-        frei = min(self.frei_speicher_gb, self.frei_grafik_gb if self.frei_grafik_gb is not None else float("inf"))
-        return min(frei, 0.0) if self.druck in DRUCK_SPERRT else frei
+        """Was echt frei ist; bei Speicherdruck und im Notfall nichts."""
+        frei = min(g for g in (self.frei_speicher_gb, self.frei_grafik_gb, self.frei_fest_gb) if g is not None)
+        return min(frei, 0.0) if self.druck in DRUCK_SPERRT or self.notfall else frei
 
 
 class Speicherlage(BaseModel):
     budget: Budget
-    geladen_gb: float                 # verplant: geladen, rechnend, ladend
+    geladen_gb: float                 # Bedarf aller Modelle im Speicher: geladen, rechnend, ladend
     entladen_offen_gb: float          # wird gerade entladen, noch nicht bestätigt
     frei_rechnerisch_gb: float
     echt: Echtlage | None             # None: keine gültige Messung (kein Maschinenraum, zu alt)
-    frei_gb: float                    # die strengere Sicht; mit Gutschrift für Speicher, der gerade freigegeben wird
-    bindet: str                       # "rechnerisch" oder "gemessen"
+    frei_gb: float                    # gemessen, mit Gutschrift für Speicher, der gerade freigegeben wird; ohne Messung rechnerisch
+    bindet: str                       # "gemessen" oder (ohne gültige Messung) "rechnerisch"
 
 
 class Ladepruefung(BaseModel):
@@ -145,11 +155,20 @@ def grafik_reserve(grenze_gb: float, r: Regelwerk) -> float:
     return max(r.grafik_reserve_gb, r.grafik_reserve_anteil * grenze_gb)
 
 
+def misst(k: Knoten) -> bool:
+    """Misst der Maschinenraum des Rechners den Speicher? Dann entscheidet die Messung, und das Budget kennt kein System."""
+    return k.messung is not None or k.maschinenraum
+
+
 def budget(k: Knoten, r: Regelwerk) -> Budget:
-    """Speicher, den Modelle zusammen höchstens belegen dürfen: das Kleinere aus Speicher und Grafik."""
+    """Speicher, den Modelle zusammen höchstens belegen dürfen: das Kleinere aus Speicher und Grafik. Wo gemessen wird, ist
+    es fest: was System und Programme belegen, steckt schon in der Messung und wird hier nicht noch einmal abgezogen."""
     if k.budget_fest_gb is not None:
-        speicher = max(0.0, min(k.budget_fest_gb, k.speicher_gb - k.system_gb))
+        speicher = max(0.0, min(k.budget_fest_gb, k.speicher_gb if misst(k) else k.speicher_gb - k.system_gb))
         speicher_quelle, speicher_text = Grenzquelle.FEST, f"festes Budget {komma(speicher)} GB"
+    elif misst(k):
+        speicher, speicher_quelle = max(0.0, k.speicher_gb - r.speicher_rest_gb), Grenzquelle.SPEICHER
+        speicher_text = f"Speicher {komma(k.speicher_gb)} GB minus Toleranz {komma(r.speicher_rest_gb)} GB"
     else:
         abzug = max(r.budget_reserve_gb, k.system_gb)
         speicher = max(0.0, k.speicher_gb - abzug)
@@ -174,8 +193,31 @@ def budget(k: Knoten, r: Regelwerk) -> Budget:
 # ── Lage ─────────────────────────────────────────────────────────────────
 def _nachzutragen_gb(v: Verbund, knoten: str, messung: Speichermessung, ausser: str | None) -> float:
     """Was seit der Messung geladen wurde oder gerade lädt: steckt (noch nicht ganz) in ihr."""
-    return sum(m.speicherbedarf_gb for m in v.modelle_auf(knoten) if m.kennung != ausser and m.im_speicher
-               and (m.zustand == Modellzustand.LAEDT or (m.geladen_seit_s is not None and m.geladen_seit_s > messung.zeit_s - MESSDAUER_S)))
+    return sum(m.speicherbedarf_gb for m in v.modelle_auf(knoten) if m.kennung != ausser and m.im_speicher and _nach_messung(m, messung))
+
+
+def _nach_messung(m: Modell, messung: Speichermessung) -> bool:
+    return m.zustand == Modellzustand.LAEDT or (m.geladen_seit_s is not None and m.geladen_seit_s > messung.zeit_s - MESSDAUER_S)
+
+
+def _in_messung(v: Verbund, knoten: str, messung: Speichermessung, ausser: str | None) -> list[Modell]:
+    """Modelle im Speicher, die ganz in der Messung stecken."""
+    return [m for m in v.modelle_auf(knoten) if m.im_speicher and m.kennung != ausser and not _nach_messung(m, messung)]
+
+
+def wachstum_gb(v: Verbund, m: Modell) -> float:
+    """Um was ein rechnendes Modell bis zu seinem Bedarf noch wächst; ein ruhendes wächst nicht."""
+    rechnet = m.zustand == Modellzustand.RECHNET or bool(v.belegung(m.kennung))
+    return max(0.0, m.gb - m.belegt_gb) if rechnet else 0.0
+
+
+def gewinn_gb(v: Verbund, m: Modell) -> float:
+    """Was das Entladen des Modells in der Sicht freigibt, die gerade gilt: gemessen das wirklich Belegte (und was es noch
+    gewachsen wäre), rechnerisch den Bedarf."""
+    knoten = v.dienste[m.dienst].knoten
+    if knoten in v.knoten and messung_gueltig(v, v.knoten[knoten]):
+        return m.belegt_gb + wachstum_gb(v, m)
+    return m.speicherbedarf_gb
 
 
 def _gutschrift_gb(k: Knoten, messung: Speichermessung) -> float:
@@ -189,54 +231,109 @@ def messung_gueltig(v: Verbund, k: Knoten) -> bool:
     return m is not None and v.zeit_s - m.zeit_s <= v.regelwerk.messung_gilt_s
 
 
-def echtlage(v: Verbund, knoten: str, ausser: str | None = None) -> Echtlage | None:
-    """Die echte Sicht aus der letzten Messung; None, wenn es keine gültige gibt."""
+def echtlage(v: Verbund, knoten: str, ausser: str | None = None, mit_gutschrift: bool = False) -> Echtlage | None:
+    """Die echte Sicht aus der letzten Messung; None, wenn es keine gültige gibt. `mit_gutschrift` (Planung): Speicher, der
+    gerade freigegeben wird, gilt schon als frei. Weniger, als die bekannten Modelle selbst belegen, zählt nie als belegt:
+    ein Läufer kann Speicher ruhender Modelle auslagern und holt ihn beim Rechnen zurück."""
     k = v.knoten[knoten]
     m, r = k.messung, v.regelwerk
     if m is None or not messung_gueltig(v, k):
         return None
     nach = _nachzutragen_gb(v, knoten, m, ausser)
-    frei_speicher = m.gesamt_gb - m.belegt_gb - r.speicher_rest_gb - nach
+    darin = _in_messung(v, knoten, m, ausser)
+    wachstum = sum(wachstum_gb(v, x) for x in darin)
+    dazu = nach + wachstum
+    gutschrift = _gutschrift_gb(k, m)
+    abzug = gutschrift if mit_gutschrift else 0.0
+    modelle = sum(x.belegt_gb for x in darin)
+    frei_speicher = m.gesamt_gb - max(m.belegt_gb - abzug, modelle) - r.speicher_rest_gb - dazu
     frei_grafik = None
     grenze, _ = grafik_grenze(k, r)
     if m.grafik_belegt_gb is not None and grenze is not None:
-        frei_grafik = grenze - grafik_reserve(grenze, r) - m.grafik_belegt_gb - nach
+        auf_grafik = sum(x.belegt_gb for x in darin if Faehigkeit.VEKTORSUCHE not in x.faehigkeiten)   # ein Vektorspeicher hält nur Daten
+        frei_grafik = grenze - grafik_reserve(grenze, r) - max(m.grafik_belegt_gb - abzug, auf_grafik) - dazu
+    frei_fest = k.budget_fest_gb - modelle - dazu if k.budget_fest_gb is not None else None
     return Echtlage(alter_s=round(v.zeit_s - m.zeit_s, 1), frei_speicher_gb=round(frei_speicher, 3),
-                    frei_grafik_gb=round(frei_grafik, 3) if frei_grafik is not None else None, nachzutragen_gb=round(nach, 3),
-                    gutschrift_gb=round(_gutschrift_gb(k, m), 3), druck=m.druck)
+                    frei_grafik_gb=round(frei_grafik, 3) if frei_grafik is not None else None,
+                    frei_fest_gb=round(frei_fest, 3) if frei_fest is not None else None, wachstum_gb=round(wachstum, 3),
+                    nachzutragen_gb=round(nach, 3), gutschrift_gb=round(gutschrift, 3), druck=m.druck, notfall=notfall(v, k))
 
 
 def verplant_gb(v: Verbund, knoten: str, ausser: str | None = None) -> float:
     return sum(m.speicherbedarf_gb for m in v.modelle_auf(knoten) if m.im_speicher and m.kennung != ausser)
 
 
+def _rechnerisch_gb(k: Knoten, b: Budget, geladen_gb: float) -> float:
+    """Ohne Messung frei: Budget minus Bedarf, höchstens was neben der Schätzung für das System übrig ist."""
+    return min(b.gb, k.speicher_gb - k.system_gb) - geladen_gb
+
+
 def lage(v: Verbund, knoten: str, ausser: str | None = None) -> Speicherlage:
-    """Beide Sichten und die strengere. `ausser`: dieses Modell zählt nicht mit (es soll gerade geladen werden)."""
+    """Was auf dem Rechner frei ist: gemessen, ohne gültige Messung rechnerisch. `ausser`: dieses Modell zählt nicht mit (es
+    soll gerade geladen werden)."""
     k = v.knoten[knoten]
     b = budget(k, v.regelwerk)
     geladen = verplant_gb(v, knoten, ausser)
-    rechnerisch = b.gb - geladen
+    rechnerisch = _rechnerisch_gb(k, b, geladen)
     echt = echtlage(v, knoten, ausser)
     frei, bindet = rechnerisch, "rechnerisch"
-    if echt is not None and echt.frei_gb + echt.gutschrift_gb < rechnerisch:
-        frei, bindet = echt.frei_gb + echt.gutschrift_gb, "gemessen"
+    if (geplant := echtlage(v, knoten, ausser, mit_gutschrift=True)) is not None:
+        frei, bindet = geplant.frei_gb, "gemessen"
     return Speicherlage(budget=b, geladen_gb=round(geladen, 3), entladen_offen_gb=round(sum(e.gb for e in k.entladungen if e.offen), 3),
                         frei_rechnerisch_gb=round(rechnerisch, 3), echt=echt, frei_gb=round(frei, 3), bindet=bindet)
+
+
+# ── Notbremse ────────────────────────────────────────────────────────────
+NOTBREMSE_LUFT_PROZENT = 3.0              # so weit unter die Schwelle soll das Entladen den Speicher bringen
+
+
+def notfall(v: Verbund, k: Knoten) -> str | None:
+    """Läuft der Speicher des Rechners voll? Grund für Menschen, sonst None."""
+    m, ab = k.messung, v.regelwerk.notbremse_ab_prozent
+    if m is None or ab <= 0 or m.gesamt_gb <= 0 or not messung_gueltig(v, k):
+        return None
+    if m.druck == Speicherdruck.KRITISCH:
+        return "das System meldet kritischen Speicherdruck"
+    belegt = m.belegt_gb / m.gesamt_gb * 100
+    return f"der Speicher ist zu {belegt:.0f} % belegt" if belegt >= ab else None
+
+
+def notbremse_wahl(v: Verbund, knoten: str, steuerbar: Callable[[str], bool]) -> Modell | None:
+    """Welches Modell im Notfall weicht: erst ungenutzte, dann rechnende; darunter das kleinste, das genug Luft schafft, sonst
+    das größte. Schonfristen, begonnene Arbeit und Wartende zählen hier nicht, nur der Schutz des Dienstes und ob die Leitstelle ihn steuert (`steuerbar` je Dienst)."""
+    m = v.knoten[knoten].messung
+    if m is None:
+        return None
+    ziel = m.gesamt_gb * (v.regelwerk.notbremse_ab_prozent - NOTBREMSE_LUFT_PROZENT) / 100
+    # bei kritischem Druck unter der Schwelle sagt die Messung nicht, wie viel fehlt: dann soll es wenigstens diese Luft sein
+    noetig = max(m.belegt_gb - ziel, m.gesamt_gb * NOTBREMSE_LUFT_PROZENT / 100)
+    moeglich = [x for x in v.modelle_auf(knoten) if x.zustand in (Modellzustand.GELADEN, Modellzustand.RECHNET) and not x.geschuetzt
+               and steuerbar(x.dienst)]
+    for rechnend in (False, True):
+        wahl = [x for x in moeglich if (x.zustand == Modellzustand.RECHNET or bool(v.belegung(x.kennung))) == rechnend]
+        if wahl:
+            reicht = [x for x in wahl if x.belegt_gb >= noetig]
+            return min(reicht, key=lambda x: (x.belegt_gb, x.kennung)) if reicht else max(wahl, key=lambda x: (x.belegt_gb, x.kennung))
+    return None
 
 
 # ── Prüfungen ────────────────────────────────────────────────────────────
 def belegt_text(v: Verbund, knoten: str, ausser: str | None = None) -> str:
     """Was auf dem Rechner Speicher hält, für Meldungen: "Qwen3 Next 80B 41,8 GB (rechnet), ..."."""
     zustand = {Modellzustand.LAEDT: "lädt", Modellzustand.RECHNET: "rechnet", Modellzustand.GELADEN: "ungenutzt"}
-    teile = [f"{m.name} {komma(m.speicherbedarf_gb)} GB ({'rechnet' if v.belegung(m.kennung) else zustand[m.zustand]})"
-             for m in sorted(v.modelle_auf(knoten), key=lambda x: -x.speicherbedarf_gb) if m.im_speicher and m.kennung != ausser]
+    teile = [f"{m.name} {komma(gewinn_gb(v, m))} GB ({'rechnet' if v.belegung(m.kennung) else zustand[m.zustand]})"
+             for m in sorted(v.modelle_auf(knoten), key=lambda x: -gewinn_gb(v, x)) if m.im_speicher and m.kennung != ausser]
     teile += [f"{e.name} {komma(e.gb)} GB (wird entladen)" for e in v.knoten[knoten].entladungen if e.offen]
     return aufzaehlung(teile) if teile else "nichts"
 
 
 def _echt_text(echt: Echtlage) -> str:
+    if echt.notfall:
+        return echt.notfall
     if echt.druck in DRUCK_SPERRT:
         return f"das System meldet Speicherdruck ({echt.druck.value})"
+    if echt.frei_fest_gb is not None and echt.frei_fest_gb <= echt.frei_gb:
+        return f"im festen Budget sind {komma(max(0.0, echt.frei_fest_gb))} GB frei"
     if echt.frei_grafik_gb is not None and echt.frei_grafik_gb <= echt.frei_speicher_gb:
         return f"laut Messung vor {komma(echt.alter_s, 0)} s sind unter der Grafikgrenze {komma(max(0.0, echt.frei_grafik_gb))} GB frei"
     return f"laut Messung vor {komma(echt.alter_s, 0)} s sind {komma(max(0.0, echt.frei_speicher_gb))} GB Speicher frei"
@@ -256,7 +353,7 @@ def zu_gross(v: Verbund, m: Modell) -> str | None:
 
 
 def ladung_pruefen(v: Verbund, modell: str) -> Ladepruefung:
-    """Zulassung einer Ladung, für jeden Weg dieselbe (Aufträge, Regeln, von Hand): passt das Modell nach beiden Sichten?
+    """Zulassung einer Ladung, für jeden Weg dieselbe (Aufträge, Regeln, von Hand): passt das Modell neben das Belegte?
     Speicher, der gerade entladen wird, zählt hier schon als frei; den Start hält `start_pruefen` zurück."""
     m = v.modelle[modell]
     knoten = v.dienste[m.dienst].knoten
@@ -293,9 +390,9 @@ def start_pruefen(v: Verbund, modell: str) -> Startpruefung:
         if not messung_gueltig(v, k) or (spaeter is not None and k.messung.zeit_s - MESSDAUER_S < spaeter):
             return Startpruefung(darf=False, warten=True, grund=f"{m.name} wartet auf eine frische Messung von {k.name}")
     b = budget(k, v.regelwerk)
-    rechnerisch = b.gb - verplant_gb(v, knoten, ausser=modell)
+    rechnerisch = _rechnerisch_gb(k, b, verplant_gb(v, knoten, ausser=modell))
     echt = echtlage(v, knoten, ausser=modell)
-    if m.gb > rechnerisch:
+    if echt is None and m.gb > rechnerisch:
         return Startpruefung(darf=False, grund=f"{m.name} braucht {komma(m.gb)} GB, auf {k.name} sind nur {komma(max(0.0, rechnerisch))} GB "
                                                f"frei (Budget {komma(b.gb)} GB, {b.text}); belegt: {belegt_text(v, knoten, modell)}")
     if echt is not None and m.gb > echt.frei_gb:

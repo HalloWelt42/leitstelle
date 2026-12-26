@@ -434,12 +434,12 @@ class Verbund(BaseModel):
         return speicherlage.lage(self, knoten, ausser)
 
     def frei_gb(self, knoten: str) -> float:
-        """Was für eine neue Ladung frei ist: die strengere aus Budget und Messung (LS-38)."""
+        """Was für eine neue Ladung frei ist: gemessen, ohne gültige Messung rechnerisch (HELF-724)."""
         return speicherlage.lage(self, knoten).frei_gb
 
     def belegt_anteil(self, knoten: str) -> float:
         k = self.knoten[knoten]
-        return min(1.0, (k.system_gb + self.geladen_gb(knoten)) / k.speicher_gb) if k.speicher_gb else 0.0
+        return min(1.0, (k.system_gb + self.belegt_bekannt_gb(knoten)) / k.speicher_gb) if k.speicher_gb else 0.0
 
     def offene_auftraege(self) -> list[Auftrag]:
         return [a for a in self.auftraege.values() if a.offen]

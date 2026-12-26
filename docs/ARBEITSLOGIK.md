@@ -90,12 +90,18 @@ ungültig, mit Wahrscheinlichkeit je Möglichkeit. Die Werte sind nicht geeicht;
   dort; andere Macs rechnen weiter. Eng heißt hier: Arbeit mit Vorrang vor Hintergrund wartet auf Speicher. Wartet nur
   Hintergrund, hält er sich nicht selbst an (HELF-522).
 - **Prüffenster** (Abnahme im Betrieb): nur die Anwendung der Abnahme bekommt neue Arbeit, Sprachausgabe läuft weiter.
-- **Was auf einen Rechner passt** (LS-38): Modelle belegen zusammen höchstens das Budget, das Kleinere aus "Speicher minus
-  Reserve" (oder festem Budget) und "Grafikgrenze minus Grafikreserve". Die Grafikreserve ist ein Anteil der Grenze (8 %),
-  mindestens 4 GB: am großen Mac (Grenze 96 GiB) 7,7 GB, Budget 88,3 GB; am kleinen (Grenze 25 GiB) 4 GB, Budget 21 GB.
-  Die Grafikgrenze misst der Maschinenraum (empfohlene Arbeitsmenge der Grafik); ohne Messung gilt ein vorsichtiger Anteil
-  des Speichers (66 %), außer ein Mensch hat ein festes Budget gesetzt. Daneben zählt die echte Lage aus der letzten Messung (belegter
-  Speicher und Grafikspeicher aller Programme, Speicherdruck): die strengere Sicht gilt. Jede Ladung geht durch diese
+- **Was auf einen Rechner passt** (LS-38, HELF-724): Es zählt, was wirklich frei ist: die letzte Messung des Maschinenraums
+  (belegter Speicher und Grafikspeicher aller Programme, Speicherdruck) minus einer kleinen Toleranz. Ruhende Modelle
+  zählen mit dem, was sie belegen, rechnende mit ihrem Bedarf, weil sie noch wachsen. Fest bleibt die Grafikgrenze minus
+  Grafikreserve; die Reserve ist ein Anteil der Grenze (8 %), mindestens 4 GB: am großen Mac (Grenze 96 GiB) 7,7 GB, am
+  kleinen (Grenze 25 GiB) 4 GB. Ein festes Budget, das ein Mensch setzt, deckelt, was die Modelle zusammen belegen; der
+  Verbrauch von System und Programmen kürzt es nie. Ohne Messung gilt das gerechnete Budget: Speicher minus Reserve oder
+  System, und als Grafikgrenze ein vorsichtiger Anteil des Speichers (66 %), außer ein Mensch hat ein festes Budget gesetzt.
+- **Notbremse** (HELF-724): Ist der Speicher zu 97 % belegt (Regelwerk) oder meldet das System kritischen Druck, entlädt die
+  Leitstelle sofort ein Modell: das kleinste ungenutzte, das genug Luft schafft, sonst das größte ungenutzte; ist keines
+  ungenutzt, eines, das rechnet, sein Auftrag endet mit Grund `speicher`. Das nächste erst, wenn eine neue Messung den
+  Notfall noch zeigt. Bis dahin lädt dort nichts. Vom Dienst geschützte Modelle bleiben.
+- **Jeder Ladeweg** (LS-38): Jede Ladung geht durch diese
   Prüfung, gleich auf welchem Weg (Auftrag, Dienstweg, Regel, Vorwärmen, von Hand). Passt sie nicht, weichen erst
   ungenutzte Modelle (nach der Bedarfsfrist, nie eines mit Auftrag), sonst wartet der Auftrag mit Grund: welches Modell,
   wie viel fehlt, was belegt. Geladen wird erst, wenn das Entladen bestätigt ist und eine Messung danach den Platz zeigt;

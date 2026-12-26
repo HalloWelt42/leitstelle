@@ -14,6 +14,7 @@ from pydantic import BaseModel, Field
 
 from .messungen import Messwerk
 from .modelle import Modell, Verbund
+from .speicherlage import gewinn_gb
 from .werte import Modellzustand
 from .text import komma
 
@@ -70,14 +71,14 @@ def planen(verbund: Verbund, knoten: str, benoetigt_gb: float, messwerk: Messwer
     # weitere Instanzen weichen vor allen anderen, dann die größten (ZUSAMMENSPIEL Z3)
     kandidaten = sorted((m for m in verbund.modelle_auf(knoten) if m.familie not in verschont
                          and entladbar(verbund, m, jetzt, nur_leerlauf, leerlauf_grenze_s, fuer_arbeit, anforderung)[0]),
-                        key=lambda m: (m.zusatz, -m.speicherbedarf_gb if kleinste_zuerst else m.speicherbedarf_gb), reverse=True)
+                        key=lambda m: (m.zusatz, -gewinn_gb(verbund, m) if kleinste_zuerst else gewinn_gb(verbund, m)), reverse=True)
     entladen: list[str] = []
     gewonnen = 0.0
     for m in kandidaten:
         if frei + gewonnen >= benoetigt_gb:
             break
         entladen.append(m.kennung)
-        gewonnen += m.speicherbedarf_gb
+        gewonnen += gewinn_gb(verbund, m)
     if frei + gewonnen >= benoetigt_gb:
         namen = ", ".join(verbund.modelle[k].name for k in entladen)
         return Speicherplan(knoten=knoten, benoetigt_gb=benoetigt_gb, frei_gb=frei, passt=True, entladen=entladen,
@@ -92,7 +93,7 @@ def planen(verbund: Verbund, knoten: str, benoetigt_gb: float, messwerk: Messwer
     nach_ende = frei + gewonnen
     for rest, _, m in freiwerdend:
         blockiert.append(m.kennung)
-        nach_ende += m.speicherbedarf_gb
+        nach_ende += gewinn_gb(verbund, m)
         if nach_ende >= benoetigt_gb:
             frei_nach = rest
             break

@@ -178,8 +178,8 @@ class Regelwerk(BaseModel):
         E.SEKUNDEN, R.SELBSTSTEUERUNG, 1, 300, 1)] = 5.0
 
     budget_reserve_gb: Annotated[float, Regelwert(
-        "Reserve", "So viel Speicher eines Rechners bleibt für System und Programme; der Rest ist das Budget der Modelle (außer bei festem "
-        "Budget des Rechners).", E.GB, R.SPEICHER, 0, 512, 0.5)] = 18.0
+        "Reserve ohne Messung", "Nur für Rechner, deren Speicher kein Maschinenraum misst: so viel bleibt für System und Programme (außer "
+        "bei festem Budget des Rechners). Wo gemessen wird, entscheidet der wirklich freie Speicher.", E.GB, R.SPEICHER, 0, 512, 0.5)] = 18.0
     grafik_reserve_anteil: Annotated[float, Regelwert(
         "Grafikreserve", "Dieser Anteil der Grafikgrenze eines Rechners (empfohlene Arbeitsmenge der Grafik) bleibt frei; das Budget der "
         "Modelle ist höchstens die Grafikgrenze minus dieser Reserve. Sie fängt auf, was beim Rechnen über die Modelldateien hinaus "
@@ -195,9 +195,13 @@ class Regelwerk(BaseModel):
         "Mac), gilt dieser Anteil des Speichers als Grafikgrenze. Zwei Drittel liegen unter allen gemessenen Grenzen (drei Viertel "
         "auf dem großen Mac, 78 Prozent auf dem kleinen) und sind damit vorsichtig.", E.ANTEIL, R.SPEICHER, 0.3, 1, 0.01)] = 0.66
     speicher_rest_gb: Annotated[float, Regelwert(
-        "Echt frei nach dem Laden", "So viel Speicher muss laut Messung des Maschinenraums nach einer Ladung noch wirklich frei sein; "
-        "darunter beginnt das System zu komprimieren und auszulagern. Gilt neben dem Budget, die strengere Sicht entscheidet.",
+        "Toleranz", "So viel Speicher muss laut Messung des Maschinenraums nach einer Ladung noch wirklich frei sein, für Schwankungen; "
+        "darunter beginnt das System zu komprimieren und auszulagern.",
         E.GB, R.SPEICHER, 0, 64, 0.5)] = 4.0
+    notbremse_ab_prozent: Annotated[float, Regelwert(
+        "Notbremse ab", "Ist so viel vom Speicher eines Rechners belegt oder meldet sein System kritischen Speicherdruck, entlädt die "
+        "Leitstelle sofort ein Modell: das kleinste ungenutzte, das reicht, sonst eines, das gerade rechnet (sein Auftrag bricht ab). "
+        "Bis die Messung wieder Luft zeigt, lädt dort nichts. 0: aus.", E.PROZENT, R.SPEICHER, 0, 100, 1)] = 97.0
     messung_gilt_s: Annotated[float, Regelwert(
         "Messung gilt", "So lange zählt die letzte Messung des Maschinenraums (echt freier Speicher, belegter Grafikspeicher, "
         "Speicherdruck) für die Ladeprüfung. Ist sie älter, wartet eine Ladung auf die nächste; nach einem Entladen immer auf eine "

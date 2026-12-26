@@ -139,7 +139,7 @@
               <label class="feld-l"><span>Adresse <small>Rechnername oder IP, für die Zuordnung der Dienste</small></span><input class="eingabe" bind:value={entwurf.adresse} /></label>
               <label class="feld-l"><span>Speicher in GB <small>gilt, solange kein Maschinenraum misst</small></span><input class="eingabe" type="number" min="1" bind:value={entwurf.speicher_gb} /></label>
               <label class="feld-l"><span>System in GB <small>Schätzung für System und andere Programme, solange kein Maschinenraum misst</small></span><input class="eingabe" type="number" min="0" bind:value={entwurf.system_gb} /></label>
-              <label class="feld-l"><span>Festes Budget in GB <small>leer: Speicher minus Reserve; nie über der gemessenen Grafikgrenze minus Grafikreserve</small></span><input class="eingabe" type="number" min="0" bind:value={entwurf.budget_fest_gb} /></label>
+              <label class="feld-l"><span>Festes Budget in GB <small>leer: es zählt der wirklich freie Speicher; nie über der gemessenen Grafikgrenze minus Grafikreserve</small></span><input class="eingabe" type="number" min="0" bind:value={entwurf.budget_fest_gb} /></label>
               <label class="feld-l"><span>Zone</span>
                 <select class="eingabe" bind:value={entwurf.zone}><option value="heim">Heimnetz</option><option value="fern">Über VPN</option></select></label>
               <label class="feld-l"><span>Hintergrund ab Stunde <small>leer: kein Zeitfenster</small></span><input class="eingabe" type="number" min="0" max="23" bind:value={entwurf.hintergrund_von} /></label>

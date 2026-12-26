@@ -187,8 +187,10 @@ Reihenfolge der Prüfung:
 
 Der Speicherplaner verteilt die Ressourcen, ohne Modelle fachlich auszuwählen:
 
-- Budget je Knoten: Gesamtspeicher abzüglich Reserve (Vorgabe 18 GB), unter Berücksichtigung der Systemmessung.
-- Reservierung je geladenem Modell: mindestens der gemeldete Bedarf, bei höherem Ist-Verbrauch dieser Messwert.
+- Platz je Knoten: was laut Messung wirklich frei ist, minus einer kleinen Toleranz, höchstens bis zur Grafikgrenze. Nur ohne
+  Messung rechnerisch: Gesamtspeicher abzüglich Reserve (Vorgabe 18 GB) und Bedarf der geladenen Modelle.
+- Je geladenem Modell zählt, was es belegt; rechnet es, bis zu seinem gemeldeten Bedarf.
+- Läuft der Speicher voll, entlädt die Notbremse sofort ein Modell.
 - Nie entladen: ausdrücklich vom Dienst geschützte, rechnende oder zugeteilte Modelle; außerdem Modelle mit
   passenden wartenden Aufträgen oder mit einer geschützten begonnenen Arbeit. Größe und Fähigkeit schützen nicht.
 - Nur so viel entladen wie nötig, zusätzliche Instanzen zuerst, dann die größten; für kleine Anforderungen

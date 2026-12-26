@@ -121,6 +121,7 @@ class Freigabe(BaseModel):
     grund: str
 
 
+NOTBREMSE_ABBRUCH_S = 10.0              # so lange darf ein Auftrag nach dem Abbruch brauchen, bis er sein Modell loslässt
 SCHRITTE_JE_ZUSTAND = 20                # so viele verschiedene Begründungen in Folge behält ein Auftrag je Zustand
 
 
@@ -177,6 +178,8 @@ class Betrieb:
         self.anwendungen: dict[str, AnwendungEintrag] = {}
         self.aliasse: dict[str, str] = {}
         self.steuerbar: dict[str, bool] = {}
+        self._notbremse_laeuft: set[str] = set()       # Rechner, auf denen gerade ein rechnendes Modell weichen muss
+        self._notbremse_ohne_wahl: set[str] = set()    # Notfall gemeldet, aber nichts zu entladen (nur einmal melden)
         self.dienst_meldung: dict[str, str] = {}
         self.pruefstand: dict[str, Pruefstand] = {}
         self.abrisse: dict[str, int] = {}                         # je Dienst: abgerissene Anfragen in Folge
@@ -613,7 +616,56 @@ class Betrieb:
         if (gesperrt := self.verbund.akku_melden(v.knoten, akku.prozent if akku else None)) is not None:
             self._akku_melden(v.knoten, gesperrt)
             self.anstossen()
+        self._notbremse(k)
         self.geaendert()
+
+    def _notbremse(self, k: Knoten) -> None:
+        """Der Speicher eines Rechners läuft voll: sofort ein Modell entladen, bevor der Rechner abstürzt (HELF-724). Eines nach
+        dem anderen: das nächste erst, wenn eine Messung nach dem Entladen immer noch den Notfall zeigt. Hängt nicht an Regeln,
+        Automatik oder Hauptregler."""
+        grund = speicherlage.notfall(self.verbund, k)
+        if grund is None:
+            self._notbremse_ohne_wahl.discard(k.kennung)
+            return
+        if k.entladungen or k.kennung in self._notbremse_laeuft:
+            return
+        m = speicherlage.notbremse_wahl(self.verbund, k.kennung, lambda d: self.steuerbar.get(d, False))
+        if m is None:
+            if k.kennung not in self._notbremse_ohne_wahl:
+                self._notbremse_ohne_wahl.add(k.kennung)
+                self.melden(f"Notbremse auf {k.name}: {grund}, aber dort ist kein Modell, das die Leitstelle entladen darf")
+            return
+        self._notbremse_ohne_wahl.discard(k.kennung)
+        rechnet = m.zustand == Modellzustand.RECHNET or bool(self.verbund.belegung(m.kennung))
+        self.melden(f"Notbremse auf {k.name}: {grund}; {m.name} ({komma(m.belegt_gb)} GB) wird entladen" + (", sein Auftrag bricht ab" if rechnet else ""))
+        log.warning("Notbremse auf %s: %s; %s wird entladen", k.name, grund, m.name)
+        if not rechnet:
+            self.modell_entladen(m.kennung)
+            return
+        self._notbremse_laeuft.add(k.kennung)
+        self._nebenbei(self._notbremse_rechnend(k.kennung, m.kennung, f"{k.name}: {grund}. Damit der Rechner nicht abstürzt, entlädt die Leitstelle {m.name}."))
+
+    async def _notbremse_rechnend(self, knoten: str, modell: str, begruendung: str) -> None:
+        """Aufträge des Modells beenden (zugeteilte warten neu), dann entladen."""
+        try:
+            for a in self.verbund.belegung(modell):
+                if a.zustand == Auftragszustand.LAEUFT and a.kennung in self.laeufe:
+                    self.laeufe[a.kennung].beenden_mit("speicher", begruendung)
+                elif a.zustand == Auftragszustand.ZUGETEILT:
+                    a.zustand = Auftragszustand.EINGEREIHT
+                    a.dienst = a.modell = a.knoten = None
+            async with asyncio.timeout(NOTBREMSE_ABBRUCH_S):
+                while modell in self.verbund.modelle and self.verbund.belegung(modell):
+                    await asyncio.sleep(0.05)
+            if (m := self.verbund.modelle.get(modell)) is not None and m.im_speicher:
+                if m.zustand == Modellzustand.RECHNET:
+                    m.zustand = Modellzustand.GELADEN         # kein Auftrag hält es mehr
+                self.modell_entladen(modell)
+        except TimeoutError:
+            self.melden(f"Notbremse: {self.verbund.modelle[modell].name} rechnet trotz Abbruch weiter; die nächste Messung entscheidet neu")
+        finally:
+            self._notbremse_laeuft.discard(knoten)
+            self.geaendert()
 
     async def agent_dienste(self, v: AgentVerbindung) -> None:
         """Neue Dienstliste des Agenten: beim ersten Mal den Dienst `agent` anlegen, dann sofort abgleichen."""
@@ -1568,7 +1620,7 @@ class Betrieb:
             return
         instanzen = list(self.ort(modell).instanzen)
         k = self.verbund.knoten.get(d.knoten or "")
-        entladung = Entladung(modell=modell, name=m.name, gb=m.speicherbedarf_gb, beginn_s=self.uhr.jetzt(), geladen_seit_s=m.geladen_seit_s)
+        entladung = Entladung(modell=modell, name=m.name, gb=m.belegt_gb, beginn_s=self.uhr.jetzt(), geladen_seit_s=m.geladen_seit_s)
         if k is not None:
             k.entladungen.append(entladung)
         m.zustand = Modellzustand.FREI

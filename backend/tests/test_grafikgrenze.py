@@ -4,7 +4,7 @@ Vorfall vom 03.12.2026: Der große Mac (M4 Max, 128 GB) stürzte im Grafiktreibe
 Qwen3.6 35B A3B (19,0 GB) und Qwen3-VL-30B-A3B (31,2 GB), dann kam Qwen3-VL-8B (rund 10 GB) dazu: über 100 GB, die
 empfohlene Arbeitsmenge der Grafik ist dort 96 GiB. Das Budget der Leitstelle war Speicher minus Reserve (rund 110 GB).
 
-Hier: Budget aus Speicher und Grafikgrenze, die gemessene Lage als zweite Sicht, Entladen erst bestätigt und gemessen,
+Hier: Budget aus Speicher und Grafikgrenze, die gemessene Lage entscheidet (HELF-724), Entladen erst bestätigt und gemessen,
 dann laden, und alle Ladewege durch dieselbe Prüfung. Kern im Schein-Verbund, der Betrieb mit Schein-Läufer und
 Schein-Agent. Nichts Echtes wird berührt."""
 
@@ -350,7 +350,7 @@ async def test_agent_ohne_feld_mac_vorsichtig_linux_ohne_grafikgrenze_mit_feld_g
     async with laufend(schein_laeufer(_vorfall_laeufer())) as laeufer_url, leitstelle(tmp_path) as (_app, url, c):
         knoten, schluessel, anw = await _einrichten(tmp_path, c, url, laeufer_url)
         await anw.aclose()
-        faelle = [(_anmeldung(None), "grafik_anteil", 77.72), (_anmeldung(None, "Linux 6.8", "aarch64"), "speicher", 110.0),
+        faelle = [(_anmeldung(None), "grafik_anteil", 77.72), (_anmeldung(None, "Linux 6.8", "aarch64"), "speicher", 124.0),   # misst: nur die Toleranz (HELF-724)
                   (_anmeldung(96.0), "grafik_gemessen", 88.32)]
         for anmeldung, quelle, gb in faelle:
             agent = ScheinAgent(url, schluessel, dienste=[], anmeldung=anmeldung, messwerte=Messwerte(speicher_gesamt_gb=128, speicher_belegt_gb=10))

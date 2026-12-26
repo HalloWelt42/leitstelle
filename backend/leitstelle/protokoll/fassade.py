@@ -189,7 +189,7 @@ class RechnerAuskunft(BaseModel):
     erreichbar: bool
     schlaeft: bool
     cpu_prozent: float | None
-    frei_gb: float                      # für eine neue Ladung frei: die strengere aus Budget und Messung (LS-38)
+    frei_gb: float                      # für eine neue Ladung frei: gemessen, ohne gültige Messung rechnerisch (HELF-724)
     budget_gb: float
     budget_grenze: str = ""             # woher das Budget kommt, etwa "Grafikgrenze 96,0 GB gemessen minus Grafikreserve 8,0 GB"
     akku_prozent: int | None
