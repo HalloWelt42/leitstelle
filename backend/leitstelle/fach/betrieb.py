@@ -1453,7 +1453,7 @@ class Betrieb:
             if not m.im_speicher:
                 continue
             darf, grund = entladbar(self.verbund, m, self.verbund.zeit_s, nur_leerlauf=False)
-            plan.append(Freigabe(modell=m.kennung, name=m.name, gb=m.gb, darf=darf, grund=grund))
+            plan.append(Freigabe(modell=m.kennung, name=m.name, gb=m.belegt_gb, darf=darf, grund=grund))
         if not vorschau:
             for f in plan:
                 if f.darf:

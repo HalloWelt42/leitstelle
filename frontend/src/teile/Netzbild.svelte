@@ -5,7 +5,7 @@
   // Laufend: fließende Striche bis zum Modell; wartend: Punkte bis in die Leitstelle. Die übrigen Anwendungen stehen
   // gesammelt darunter.
   import { dauer, gb } from '../lib/format';
-  import { systemteile } from '../lib/speicher';
+  import { belegtGb, systemteile } from '../lib/speicher';
   import type { AuftragSicht, Faehigkeit, Lagebild, ModellSicht } from '../lib/typen.gen';
   import { AUFTRAGSZUSTAND, FAEHIGKEIT, KNOTENZUSTAND, knotenzustand } from '../lib/wort';
 
@@ -36,7 +36,7 @@
   const massnahmen = $derived(bild.massnahmen.filter((m) => m.zustand === 'ausgefuehrt').length);
 
   // Rechner mit ihren geladenen Modellen; externe Anbieter als eigene Karte
-  const geladen = (k: string) => bild.modelle.filter((m) => m.knoten === k && m.zustand !== 'frei').sort((x, y) => y.gb - x.gb);
+  const geladen = (k: string) => bild.modelle.filter((m) => m.knoten === k && m.zustand !== 'frei').sort((x, y) => belegtGb(y) - belegtGb(x));
   const rechner = $derived(bild.knoten.map((k) => ({ k, modelle: geladen(k.kennung), teile: systemteile(k) })));
   const extern = $derived(bild.dienste.filter((d) => d.extern));
   const farbe = (m: ModellSicht) => FAEHIGKEIT[m.faehigkeiten[0] ?? 'text'].farbe;
@@ -192,12 +192,12 @@
   <div class="rechts">
     <div class="spalte-kopf">Rechner</div>
     {#each rechner as { k, modelle, teile } (k.kennung)}
-      {@const summe = modelle.reduce((s, m) => s + m.gb, 0)}
+      {@const summe = modelle.reduce((s, m) => s + belegtGb(m), 0)}
       <div class="rechner" class:aus={!k.erreichbar} data-rechner={k.kennung} data-aus={k.erreichbar ? 'nein' : 'ja'}>
         <div class="kopfz"><b>{k.name}</b><span class="neben">{k.erreichbar ? gb(k.speicher_gb) : KNOTENZUSTAND[knotenzustand(k)].wort}</span></div>
         {#if k.erreichbar}
           <div class="sp" title="{k.name}: {gb(k.speicher_gb)}">
-            {#each modelle as m (m.kennung)}<span style:width={anteil(m.gb, k.speicher_gb)} style:background={farbe(m)} title="{m.name} {gb(m.gb)}"></span>{/each}
+            {#each modelle as m (m.kennung)}<span style:width={anteil(belegtGb(m), k.speicher_gb)} style:background={farbe(m)} title="{m.name} {gb(belegtGb(m))}"></span>{/each}
             {#if teile.apps > 0}<span class="apps" style:width={anteil(teile.apps, k.speicher_gb)} title="Apps {gb(teile.apps)}"></span>{/if}
             <span class="system" style:width={anteil(teile.rest, k.speicher_gb)} title="System {gb(teile.rest)}"></span>
           </div>
@@ -207,8 +207,8 @@
             {@const f = FAEHIGKEIT[m.faehigkeiten[0] ?? 'text']}
             <div class="m" data-modell={m.kennung}>
               <span class="fs" style:--fs-farbe={f.farbe}><i class="fa-solid {f.symbol}"></i></span><span class="mn">{m.name}</span>
-              <span class="mini"><i style:width={`max(3px, ${anteil(m.gb, k.speicher_gb)})`} style:background={f.farbe}></i></span>
-              <span class="g">{gb(m.gb)}</span>
+              <span class="mini"><i style:width={`max(3px, ${anteil(belegtGb(m), k.speicher_gb)})`} style:background={f.farbe}></i></span>
+              <span class="g">{gb(belegtGb(m))}</span>
               <span class="zst {m.zustand === 'rechnet' ? 'laeuft' : m.zustand === 'laedt' ? 'wartet' : 'fertig'}">{m.zustand === 'rechnet' ? 'rechnet' : m.zustand === 'laedt' ? 'lädt' : 'geladen'}</span>
             </div>
           {:else}

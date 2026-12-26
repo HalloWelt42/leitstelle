@@ -3,6 +3,7 @@
   import { arbeit } from '../lib/arbeit.svelte';
   import { gb, komma, prozent, uhrzeit } from '../lib/format';
   import { tun } from '../lib/meldung.svelte';
+  import { belegtGb } from '../lib/speicher';
   import type { Faehigkeit as FaehigkeitArt, KnotenDaten, KnotenSicht, Lagebild, Zone } from '../lib/typen.gen';
   import { weg } from '../lib/weg.svelte';
   import { DIENSTZUSTAND, FAEHIGKEIT, GRENZE, HINTERGRUNDSTUFE, KNOTENZUSTAND, knotenzustand } from '../lib/wort';
@@ -88,7 +89,7 @@
       <div class="kennzahl erfolg"><b>{erreichbar.length}</b><span>erreichbar</span><small>mindestens ein Dienst antwortet</small></div>
       {#if schlafend.length}<div class="kennzahl"><b>{schlafend.length}</b><span>schläft</span><small>Aufträge warten, bis er wach ist</small></div>{/if}
       {#if unerreichbar.length}<div class="kennzahl fehler"><b>{unerreichbar.length}</b><span>nicht erreichbar</span></div>{/if}
-      <div class="kennzahl"><b>{gb(bild.knoten.reduce((s, k) => s + k.geladen_gb, 0))}</b><span>Modelle im Speicher</span></div>
+      <div class="kennzahl"><b>{gb(bild.modelle.filter((m) => m.knoten && m.zustand !== 'frei').reduce((s, m) => s + belegtGb(m), 0))}</b><span>Modelle im Speicher</span></div>
       <div class="kennzahl"><b>{mitAgent.length}</b><span>mit Maschinenraum</span><small>Speicher gemessen statt geschätzt</small></div>
       {#if umgehungen}<div class="kennzahl fehler"><b>{umgehungen}</b><span>am Leitstand vorbei</span><small>Zugriffe auf Modelle ohne die Leitstelle</small></div>{/if}
       {#if ohneAuftrag}<div class="kennzahl fehler"><b>{ohneAuftrag}</b><span>ohne Auftrag</span><small>Arbeiter des Läufers rechnen ohne die Leitstelle</small></div>{/if}

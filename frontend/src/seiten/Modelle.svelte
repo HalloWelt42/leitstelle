@@ -3,6 +3,7 @@
   import { dauer, gb, uhrzeit, zahl } from '../lib/format';
   import { kanal } from '../lib/kanal.svelte';
   import { tun } from '../lib/meldung.svelte';
+  import { belegtGb } from '../lib/speicher';
   import type { Eignung, Lagebild, ModellSicht } from '../lib/typen.gen';
   import { EIGNUNG, FAEHIGKEIT, MODELLZUSTAND, QUELLE, bildregeln, parameterText } from '../lib/wort';
   import { weg } from '../lib/weg.svelte';
@@ -185,7 +186,7 @@
   {:else if programm(m) && m.geschuetzt && m.zustand !== 'frei'}<span class="unter" title="Laut Dienstdatei darf die Leitstelle ihn nicht freigeben; das geht nur im Maschinenraum des Rechners">nur im Maschinenraum</span>
   {:else if (m.sperre || m.fehlt) && m.zustand === 'frei'}<button class="knopf klein" disabled title={m.sperre ? 'Im Maschinenraum gesperrt: lädt erst, wenn die Sperre dort aufgehoben ist' : 'Das Modell fehlt beim Dienst'}>Laden</button>
   {:else if m.zustand === 'rechnet' || m.zustand === 'laedt'}<button class="knopf klein" disabled title="Rechnet oder lädt gerade; erst danach möglich">Freigeben</button>
-  {:else if m.zustand === 'geladen'}<button class="knopf klein" onclick={(e) => { e.stopPropagation(); frage = { modell: m, laden: false }; }} title="Freigeben: gibt {gb(m.gb)} frei">Freigeben</button>
+  {:else if m.zustand === 'geladen'}<button class="knopf klein" onclick={(e) => { e.stopPropagation(); frage = { modell: m, laden: false }; }} title="Freigeben: gibt {gb(belegtGb(m))} frei">Freigeben</button>
   {:else}<button class="knopf klein" onclick={(e) => { e.stopPropagation(); frage = { modell: m, laden: true }; }} title="Laden: belegt {gb(m.gb)} auf {knotenName(m.knoten)}">Laden</button>{/if}
 {/snippet}
 
@@ -195,7 +196,7 @@
       <h1>Modelle</h1>
       <div class="kennzahlen">
         <div class="kennzahl"><b>{bild.modelle.length}</b><span>Modelle auf {bild.dienste.length} Diensten</span></div>
-        <div class="kennzahl erfolg"><b>{imSpeicher.length}</b><span>im Speicher, {gb(imSpeicher.reduce((s, m) => s + m.gb, 0))}</span></div>
+        <div class="kennzahl erfolg"><b>{imSpeicher.length}</b><span>im Speicher, {gb(imSpeicher.reduce((s, m) => s + belegtGb(m), 0))}</span></div>
         <div class="kennzahl laeuft"><b>{rechnen.length}</b><span>rechnen</span></div>
         <div class="kennzahl" title="Geschützte weichen nie von selbst"><b>{geschuetzt.length}</b><span>geschützt</span></div>
         {#if gesperrt.length}<div class="kennzahl wartet" title="Der Dienst hat das Laden abgelehnt; neuer Versuch nach einer Pause"><b>{gesperrt.length}</b><span>Laden abgelehnt</span></div>{/if}
@@ -231,7 +232,7 @@
           <tbody>
             {#each gruppen as g (g.kennung)}
               {@const geladen = g.alle.filter((m) => m.zustand !== 'frei')}
-              <tr class="gruppe"><td colspan="7"><b>{g.name}</b>{g.alle.length} Modelle{#if g.kennung !== 'extern'} · {geladen.length} im Speicher · {gb(geladen.reduce((s, m) => s + m.gb, 0))}{/if}</td></tr>
+              <tr class="gruppe"><td colspan="7"><b>{g.name}</b>{g.alle.length} Modelle{#if g.kennung !== 'extern'} · {geladen.length} im Speicher · {gb(geladen.reduce((s, m) => s + belegtGb(m), 0))}{/if}</td></tr>
               {#each g.sichtbar as m (m.kennung)}
                 {@const z = zustand(m)}
                 {@const r = ruhezeit(m)}
@@ -304,7 +305,7 @@
                     <div class="bestaetigen">
                       <i class="fa-solid fa-triangle-exclamation"></i>
                       <span>{frage.laden ? `${m.name} jetzt laden? Belegt etwa ${gb(m.gb)} auf ${knotenName(m.knoten)}; passt es nicht, lehnt der Dienst ab.`
-                        : `${m.name} freigeben? Gibt etwa ${gb(m.gb)} frei.${programm(m) ? ' Wer ihn gerade nutzt, verliert die Verbindung.' : ''}${m.geschuetzt ? ' Geschützt; von Hand geht es trotzdem.' : ''}${warten ? ` ${warten} ${warten === 1 ? 'Auftrag wartet' : 'Aufträge warten'} darauf und muss neu laden.` : ''}`}</span>
+                        : `${m.name} freigeben? Gibt etwa ${gb(belegtGb(m))} frei.${programm(m) ? ' Wer ihn gerade nutzt, verliert die Verbindung.' : ''}${m.geschuetzt ? ' Geschützt; von Hand geht es trotzdem.' : ''}${warten ? ` ${warten} ${warten === 1 ? 'Auftrag wartet' : 'Aufträge warten'} darauf und muss neu laden.` : ''}`}</span>
                       <div class="rechts"><button class="knopf klein ohne" onclick={() => (frage = null)}>Abbrechen</button>
                         <button class="knopf klein {frage.laden ? 'haupt' : 'gefahr-voll'}" onclick={bestaetigt}>{frage.laden ? 'Ja, laden' : 'Ja, freigeben'}</button></div>
                     </div>
