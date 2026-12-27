@@ -12,7 +12,7 @@ schluessel_orte:
   - "Pi: `uebersetzer.schluessel` im Datenordner: App-Schlüssel der Kellerwolke für die App Leitstelle, mit dem der Übersetzer sie einlässt; ohne ihn ist der Übersetzer nicht angeschlossen (ersetzen: Zugang Leitstelle in der Kellerwolke erneuern)"
   - "Datenbank (verschlüsselt mit dem Tresor): Schlüssel der Anwendungen, der Knoten (Maschinenraum) und externer Anbieter"
 einrichten: einrichten.sh
-stand: ddcacca
+stand: ce93061
 ---
 
 # Leitstelle
