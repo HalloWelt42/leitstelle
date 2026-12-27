@@ -34,6 +34,11 @@ async def _abfragen(app, absender: str, kopf: dict[str, str]) -> str:
         return (await c.get("/", headers=kopf)).text
 
 
+def test_ruhende_verbindungen_halten_laenger_als_beim_vorschaltdienst():
+    """LS-42: Caddy hält sie 120 s; schließt der Kern früher, endet eine Anfrage im falschen Moment mit 502."""
+    assert serveroptionen(Konfig())["timeout_keep_alive"] > 120
+
+
 def test_ohne_vorschaltung_zaehlt_der_kopf_nie():
     assert serveroptionen(Konfig())["proxy_headers"] is False
 
