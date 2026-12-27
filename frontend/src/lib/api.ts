@@ -12,6 +12,21 @@ export class ApiFehler extends Error {
   }
 }
 
+const ANMELDEN_MERKER = 'leitstelle.anmelden_um';
+const ANMELDEN_PAUSE_MS = 15_000;
+
+/** Die Anmeldung vor der Leitstelle gilt nicht (mehr): neu laden, dann zeigt der Vorschaltdienst die Anmeldeseite.
+ *  Höchstens alle ANMELDEN_PAUSE_MS, damit nie eine Schleife entsteht. */
+function anmelden(): void {
+  try {
+    if (Date.now() - Number(sessionStorage.getItem(ANMELDEN_MERKER) ?? 0) < ANMELDEN_PAUSE_MS) return;
+    sessionStorage.setItem(ANMELDEN_MERKER, String(Date.now()));
+  } catch {
+    return; // ohne Sitzungsspeicher kein Merker: lieber den Fehler zeigen als endlos laden
+  }
+  location.reload();
+}
+
 function rufen<T>(pfad: string, methode = 'GET', daten?: unknown): Promise<T> {
   return methode === 'GET' ? senden<T>(pfad, methode, daten) : arbeit.rahmen(() => senden<T>(pfad, methode, daten));
 }
@@ -22,6 +37,10 @@ async function senden<T>(pfad: string, methode: string, daten?: unknown): Promis
     headers: daten === undefined ? undefined : { 'Content-Type': 'application/json' },
     body: daten === undefined ? undefined : JSON.stringify(daten),
   });
+  if (antwort.status === 401) {
+    anmelden();
+    throw new ApiFehler('anmeldung', 'Anmeldung abgelaufen.', 401);
+  }
   const text = await antwort.text();
   const inhalt = text ? JSON.parse(text) : null;
   if (!antwort.ok) {

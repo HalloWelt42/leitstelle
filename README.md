@@ -75,8 +75,14 @@ Was noch kommt (Anmeldung und Signale über den Kanal, Bibliotheken, Regeleditor
 ## Schnellstart
 
 ```bash
+echo 'LEITSTELLE_ANMELDUNG=offen' > .env
 docker compose up -d --build
 ```
+
+`offen` heißt: Oberfläche und Verwaltung prüfen nur, ob jemand aus einem privaten Netz kommt. Mit
+`LEITSTELLE_ANMELDUNG=posten`, `COMPOSE_PROFILES=posten` und `LEITSTELLE_KELLERWOLKE_ADRESSE=https://...` stehen sie hinter
+einer Anmeldung mit dem Konto der Kellerwolke; Anwendungen mit ihrem Schlüssel und die Knoten merken davon nichts. Eine
+Vorgabe gibt es nicht, ohne die Angabe startet nichts.
 
 Dann `https://<rechner>:8531/` öffnen (nur aus privaten Netzen erreichbar; das Zertifikat der Hausstelle liegt in
 `zertifikate/`, `tools/ausrollen.sh` stellt es aus), unter Dienste einen Modell-Läufer per Adresse anschließen, unter

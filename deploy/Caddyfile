@@ -1,28 +1,83 @@
 # Vorschaltdienst: HTTPS mit dem Blattzertifikat der Hausstelle (tools/ausrollen.sh stellt es aus) auf 8531, der Kern
-# dahinter ohne TLS. Caddy setzt X-Forwarded-For selbst auf den echten Aufrufer (ein mitgeschickter Kopf zählt nicht);
-# der Kern glaubt ihn nur von der festen Adresse dieses Dienstes (LEITSTELLE_VORSCHALTUNG in docker-compose.yml).
+# dahinter ohne TLS. Caddy setzt X-Forwarded-For selbst auf den echten Aufrufer; ein mitgeschickter Kopf zählt nur von
+# LEITSTELLE_VERTRAUT (ein weiterer Vorschaltdienst am selben Rechner). Der Kern glaubt ihn nur von der festen Adresse
+# dieses Dienstes (LEITSTELLE_VORSCHALTUNG in docker-compose.yml).
 # Beim Zugriff per IP steht kein Servername im Handschlag, darum default_sni: leitstelle.local steht in jedem
 # Zertifikat der Leitstelle. Kein HSTS: unter einem Rechnernamen würde es alle Ports des Rechners auf HTTPS zwingen.
-# Jeder Zugriff als JSON im Protokoll (docker logs leitstelle-vorne).
+# Jeder Zugriff als JSON im Protokoll (docker logs leitstelle-vorne), Schlüssel und Kekse geschwärzt.
+#
+# Anmeldung (LS-43): LEITSTELLE_ANMELDUNG wählt den Baustein. Ein anderer Wert als `posten` oder `offen` ist ein Fehler,
+# dann startet der Vorschaltdienst nicht; offen steht die Verwaltung also nur, wenn es jemand ausdrücklich so einstellt.
 {
 	admin off
 	auto_https off
 	default_sni leitstelle.local
+	servers {
+		trusted_proxies static {$LEITSTELLE_VERTRAUT:127.0.0.1/32}
+	}
+}
+
+# Ereignisströme, Antworten im Strom, Ton und Hochladen gehen ungepuffert durch; Kanal und Agent als WebSocket
+(kern) {
+	reverse_proxy leitstelle:8530 {
+		flush_interval -1
+	}
+}
+
+# Ohne Anmeldung: Oberfläche und Verwaltung prüfen nur die Herkunft (private Netze)
+(anmeldung_offen) {
+	handle {
+		import kern
+	}
+}
+
+# Mit Anmeldung am Konto der Kellerwolke (Anmeldeposten des Appkerns). Ohne Anmeldung geht nur, was hier steht; alles
+# Übrige, auch jeder neue Weg des Kerns, liegt hinter dem Posten.
+(anmeldung_posten) {
+	# Anmeldeseite, Abmelden, Schrift der Anmeldeseite
+	handle /_leitstelle/* {
+		reverse_proxy posten:8569 {
+			header_up X-Leitstelle-App "Leitstelle"
+		}
+	}
+	# Wege der Programme: die Fassade (mit und ohne /v1) prüft den Schlüssel der Anwendung, der Kanal der Knoten den
+	# Schlüssel des Agenten
+	@programme path /v1/* /models /chat/completions /completions /embeddings /images/generations /images/edits /api/v0/models /api/v1/models /agent/kanal /gesundheit
+	handle @programme {
+		import kern
+	}
+	# Symbole und Manifest: der Startbildschirm des Telefons holt sie ohne Keks
+	@symbole path /favicon.ico /favicon.svg /favicon-*.png /favicon-*.svg /apple-touch-icon.png /icon-*.png /symbol.svg /symbol-*.svg /site.webmanifest
+	handle @symbole {
+		import kern
+	}
+	handle {
+		forward_auth posten:8569 {
+			uri /_leitstelle/pruefen
+			copy_headers X-Leitstelle-Konto
+			# Der Live-Kanal ist ein WebSocket; die Rückfrage beim Posten bleibt eine gewöhnliche Anfrage
+			header_up -Connection
+			header_up -Upgrade
+		}
+		import kern
+	}
 }
 
 :8531 {
 	tls /zertifikate/leitstelle.pem /zertifikate/leitstelle-schluessel.pem
 	log {
 		output stdout
-		format json
+		format filter {
+			wrap json
+			request>headers>X-Kellerwolke-Sitzung replace REDACTED
+		}
 	}
 	header {
 		X-Content-Type-Options nosniff
 		Referrer-Policy same-origin
 		-Server
 	}
-	# Ereignisströme, Antworten im Strom, Ton und Hochladen gehen ungepuffert durch; Kanal und Agent als WebSocket
-	reverse_proxy leitstelle:8530 {
-		flush_interval -1
-	}
+	# Das Konto fürs Prüfprotokoll nennt nur der Posten, nie der Aufrufer
+	request_header -X-Leitstelle-Konto
+	import anmeldung_{$LEITSTELLE_ANMELDUNG}
 }

@@ -50,6 +50,14 @@ port_von() {
 
 einrichten() {
   cd "$HIER"
+  if [ -z "${LEITSTELLE_ANMELDUNG:-}" ] && ! grep -q '^LEITSTELLE_ANMELDUNG=.' .env 2>/dev/null; then
+    echo "Abbruch: LEITSTELLE_ANMELDUNG fehlt (posten oder offen, siehe docker-compose.yml)" >&2
+    exit 1
+  fi
+  # Vorgabe ./daten nur, wenn auch die .env des Ausrollens keinen Ordner nennt
+  if [ -z "${LEITSTELLE_DATENORDNER:-}" ]; then
+    LEITSTELLE_DATENORDNER="$(sed -n 's/^LEITSTELLE_DATENORDNER=//p' .env 2>/dev/null | tail -1)"
+  fi
   export LEITSTELLE_DATENORDNER="${LEITSTELLE_DATENORDNER:-./daten}"
   local zertifikate="${LEITSTELLE_ZERTIFIKATE:-./zertifikate}"
   for datei in leitstelle.pem leitstelle-schluessel.pem rootCA.pem; do
@@ -68,6 +76,7 @@ einrichten() {
 probe_aufbauen() {
   local ziel="$1" versatz="$2" vorne entwuerfe
   cd "$ziel"
+  export LEITSTELLE_ANMELDUNG=offen          # die Probe hat keine Kellerwolke und lauscht nur an 127.0.0.1
   vorne=$(( $(grundport vorne 8531) + versatz ))
   entwuerfe=$(( $(grundport entwuerfe 80) + versatz ))
   mkdir -p daten zertifikate
@@ -78,6 +87,7 @@ probe_aufbauen() {
   {
     echo "LEITSTELLE_DATENORDNER=$ziel/daten"
     echo "LEITSTELLE_ZERTIFIKATE=$ziel/zertifikate"
+    echo "LEITSTELLE_ANMELDUNG=offen"
     echo "PROBE_PORT_VORNE=$vorne"
     echo "PROBE_PORT_ENTWUERFE=$entwuerfe"
   } > .env

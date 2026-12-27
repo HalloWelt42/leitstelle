@@ -1,7 +1,11 @@
 # Betrieb auf dem Pi: Apps und Browser kommen nur über HTTPS auf 8531 (Vorschaltdienst mit dem Zertifikat der Hausstelle
 # im Ordner zertifikate/, tools/ausrollen.sh stellt es aus), Entwürfe auf 8535 nur am Pi (im Heimnetz über den Vorbau). Der Kern (Fassade /v1, Verwaltung /api,
 # Oberfläche) lauscht auf 8530 nur im inneren Netz hinter dem Vorschaltdienst; seit LS-6 ist dieser Port nicht mehr
-# veröffentlicht. Daten (SQLite, Tresorschlüssel) im Ordner LEITSTELLE_DATENORDNER (Vorgabe ./daten); er gehört dem
+# veröffentlicht. Oberfläche und Verwaltung stehen hinter einer Anmeldung mit dem Konto der Kellerwolke (LS-43): das
+# entscheidet LEITSTELLE_ANMELDUNG, ohne Vorgabe, damit die Verwaltung nie aus Versehen offen steht.
+#   posten   mit Anmeldung; dazu COMPOSE_PROFILES=posten und LEITSTELLE_KELLERWOLKE_ADRESSE
+#   offen    ohne Anmeldung, nur die Netzprüfung (Ausprobieren, Betrieb ohne Kellerwolke)
+# Die Werte stehen in der .env neben dieser Datei (tools/ausrollen.sh schreibt sie). Daten (SQLite, Tresorschlüssel) im Ordner LEITSTELLE_DATENORDNER (Vorgabe ./daten); er gehört dem
 # Benutzer 1000.
 services:
   leitstelle:
@@ -36,9 +40,37 @@ services:
     networks:
       innen:
         ipv4_address: ${LEITSTELLE_VORNE_IP:-10.201.53.2}
+    environment:
+      LEITSTELLE_ANMELDUNG: ${LEITSTELLE_ANMELDUNG:?posten (Anmeldung mit dem Konto der Kellerwolke) oder offen (nur Netzpruefung) in die .env schreiben}
+      # Ein weiterer Vorschaltdienst am selben Rechner kommt über das Tor des inneren Netzes herein; nur von dort zählt
+      # sein X-Forwarded-For (echter Aufrufer im Prüfprotokoll, Bremse der Anmeldung je Absender)
+      LEITSTELLE_VERTRAUT: ${LEITSTELLE_INNENTOR:-10.201.53.8}/32
     volumes:
       - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
       - ${LEITSTELLE_ZERTIFIKATE:-./zertifikate}:/zertifikate:ro
+
+  # Anmeldeposten aus dem Appkern, derselbe wie vor anderen Apps des Verbunds: der Vorschaltdienst fragt ihn vor jeder
+  # Anfrage an Oberfläche und Verwaltung. Keks leitstelle_sitzung, Seiten unter /_leitstelle/
+  posten:
+    profiles: [posten]
+    build: { context: ., target: posten }
+    image: leitstelle-posten
+    container_name: leitstelle-posten
+    restart: unless-stopped
+    user: "1000:1000"
+    security_opt: ["no-new-privileges:true"]
+    environment:
+      POSTEN_KENNUNG: leitstelle
+      POSTEN_APP: Leitstelle
+      POSTEN_ADRESSE: 0.0.0.0
+      POSTEN_PORT: "8569"
+      POSTEN_KELLERWOLKE: ${LEITSTELLE_KELLERWOLKE_ADRESSE:-}
+      POSTEN_CA: /zertifikate/rootCA.pem
+      # Konten, die durch dürfen, durch Komma getrennt; leer: alle mit der Rolle admin
+      POSTEN_ERLAUBT: ${LEITSTELLE_ERLAUBTE_KONTEN:-}
+    networks: [innen]
+    volumes:
+      - ${LEITSTELLE_ZERTIFIKATE:-./zertifikate}/rootCA.pem:/zertifikate/rootCA.pem:ro
 
   entwuerfe:
     build: { context: ., target: entwuerfe }

@@ -1,5 +1,6 @@
 // Live-Kanal zur Leitstelle (/api/kanal): Lagebild und Ereignisse als Umschläge des Protokolls.
 // Verbindet sich nach Abbrüchen mit wachsender Pause neu; der nächste Lagebild-Umschlag ersetzt Verpasstes.
+import { api } from './api';
 import type { Lagebild, Umschlag } from './typen.gen';
 
 /** so oft laden Ansichten mit Verlauf höchstens neu: bei vielen kurzen Aufträgen sonst mehrmals je Sekunde */
@@ -32,6 +33,8 @@ class Kanal {
     ws.onmessage = (e) => this.empfangen(JSON.parse(e.data) as Umschlag);
     ws.onclose = () => {
       this.verbunden = false;
+      // Ein abgewiesener Kanal nennt keinen Grund: ein kurzer Aufruf klärt, ob nur die Anmeldung fehlt (lib/api.ts)
+      void api.version().catch(() => undefined);
       setTimeout(() => this.starten(), this.pause);
       this.pause = Math.min(this.pause * 2, 30000);
     };

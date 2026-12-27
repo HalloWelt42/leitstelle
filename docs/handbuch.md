@@ -12,7 +12,7 @@ schluessel_orte:
   - "Pi: `uebersetzer.schluessel` im Datenordner: App-Schlüssel der Kellerwolke für die App Leitstelle, mit dem der Übersetzer sie einlässt; ohne ihn ist der Übersetzer nicht angeschlossen (ersetzen: Zugang Leitstelle in der Kellerwolke erneuern)"
   - "Datenbank (verschlüsselt mit dem Tresor): Schlüssel der Anwendungen, der Knoten (Maschinenraum) und externer Anbieter"
 einrichten: einrichten.sh
-stand: ce93061
+stand: 0b39c36
 ---
 
 # Leitstelle
@@ -31,12 +31,18 @@ keine Antworten, keine Einbettung, keine Stimme, kein Hören, keine Bilder. Die 
 Bildmodell ein Programm im Maschinenraum) startet sie, wenn eine App ein Bild verlangt, und prüft jede Anfrage vorher
 mit dem Steckbrief des Modells (Größen, Schritte, Anzahl).
 
-Auf dem Pi laufen drei Container aus `docker-compose.yml`: der Kern mit Fassade und Oberfläche, davor der
+Auf dem Pi laufen vier Container aus `docker-compose.yml`: der Kern mit Fassade und Oberfläche, davor der
 Vorschaltdienst mit HTTPS auf Port {{port:docker-compose.yml/vorne}} (Zertifikat der Hausstelle, Adresse für Apps und
-Browser) und die Entwürfe auf Port {{port:docker-compose.yml/entwuerfe}} (nur am Pi selbst; im Heimnetz über den
+Browser), daneben der Anmeldeposten (nur im inneren Netz) und die Entwürfe auf Port {{port:docker-compose.yml/entwuerfe}} (nur am Pi selbst; im Heimnetz über den
 [[Vorbau]] des Pi mit HTTPS, die frühere Adresse leitet dorthin um). Der Kern selbst ist von außen nicht
 erreichbar, nur über den Vorschaltdienst. Alles ist nur aus privaten Netzen erreichbar; hinter dem Vorschaltdienst sieht der Kern den echten Aufrufer (X-Forwarded-For gilt
 nur von der festen Adresse des Vorschaltdienstes, `LEITSTELLE_VORSCHALTUNG`).
+
+Oberfläche und Verwaltung stehen hinter der Anmeldung mit dem Konto der [[Kellerwolke]] (LS-43); durch dürfen Konten mit der
+Rolle admin. Der Vorschaltdienst fragt dafür vor jeder Anfrage den Anmeldeposten. Apps mit ihrem Schlüssel und die
+[[Maschinenraum]]-Knoten brauchen keine Anmeldung. Eigene Skripte am Mac (Ausrollen anderer Apps, Aufräumhilfe,
+Messwerkzeuge) weisen sich mit einem App-Schlüssel der Kellerwolke aus, der in
+`~/.config/leitstelle/verwaltung.schluessel` liegt.
 
 ## Was sie braucht
 
@@ -50,7 +56,8 @@ nur von der festen Adresse des Vorschaltdienstes, `LEITSTELLE_VORSCHALTUNG`).
 - Für Bilder: die Dienste des [[Bildwerk]] im Maschinenraum des Macs. Die Leitstelle braucht dafür keinen Eintrag: jeder
   Bilddienst ohne eigenen Eintrag spricht das übliche Bildformat (Einstellung `LEITSTELLE_BILDABLAUF_VORGABE`); nur die
   Bildschmiede hat ab Werk einen eigenen Ablauf (`LEITSTELLE_BILDABLAEUFE`).
-- Keine andere App des Verbunds; die Leitstelle kommt gleich nach der [[Kellerwolke]].
+- Die [[Kellerwolke]] für die Anmeldung an Oberfläche und Verwaltung. Ist sie weg, kommen angemeldete Geräte noch einen Tag
+  lang durch, neu anmelden geht dann nicht; die KI für Apps läuft weiter.
 
 ## Neu einrichten
 
@@ -86,8 +93,9 @@ abläuft (Namen aus dem Ziel und `leitstelle.local`, auf dem Zielrechner in `{{w
 ruhigen Moment ohne laufenden Auftrag und startet die Dienste. Läuft der neue Stand und
 antwortet die Version, räumt es dort Docker auf: verwaiste Abbilder ohne Namen und den Baucache bis auf `BAUCACHE_GB`
 (Vorgabe 20 GB; etwa `BAUCACHE_GB=40 tools/ausrollen.sh`), mit dem freigegebenen Platz in der Ausgabe. Scheitert das
-Ausrollen, bleibt alles stehen. Auf dem Zielrechner selbst geht dasselbe mit
-`LEITSTELLE_DATENORDNER={{umgebung:LEITSTELLE_DATENORDNER}} ./einrichten.sh` im Klon (ohne Aufräumen).
+Ausrollen, bleibt alles stehen. Die Einstellungen des Betriebs (Datenordner, Anmeldung) schreibt es in die `.env` im Klon; nach
+dem Start prüft es, dass die Verwaltung ohne Anmeldung zu ist. Auf dem Zielrechner selbst geht dasselbe mit
+`./einrichten.sh` im Klon (ohne Aufräumen), sobald die `.env` steht.
 
 Probe: `curl -s --cacert "$(mkcert -CAROOT)/rootCA.pem" https://<zielrechner>:{{port:docker-compose.yml/vorne}}/gesundheit`
 meldet `"version": "{{fassung}}"`, und auf dem Zielrechner antwortet
@@ -173,6 +181,11 @@ Dienst anhalten, Archiv in den Datenordner entpacken, starten; Probe wie in Schr
   Die Ausgabe des Baus nennt den Test.
 - Das Ausrollen wartet: es lässt laufende Aufträge auslaufen, höchstens `WARTEN_S` Sekunden (Vorgabe 600);
   `SOFORT=1 tools/ausrollen.sh` startet ohne zu warten.
+- Ein Ausrollen einer anderen App bricht im Schritt "Zugänge" mit 401 ab: Ihr Appkern kennt den Ausweis noch nicht
+  (`tools/appkern.sh` der App) oder `~/.config/leitstelle/verwaltung.schluessel` fehlt. Neu ausstellen auf dem Rechner der
+  Kellerwolke mit `tools/app_zugang.py --konto admin --app Leitstelle-Verwaltung --datei <Datei> --erneuern`.
+- Das Ausrollen meldet "die Anmeldung greift nicht": Die Leitstelle läuft, aber ihre Verwaltung ist offen. In der `.env` im
+  Klon auf dem Zielrechner müssen `LEITSTELLE_ANMELDUNG=posten` und `COMPOSE_PROFILES=posten` stehen.
 - Eine App meldet über HTTPS einen Zertifikatsfehler: sie vertraut der Hausstelle nicht. Appkern-Apps brauchen die
   `rootCA.pem` im Container (Einstellung Zertifikatsstelle); andere Programme müssen sie selbst laden. Im Browser
   muss die Hausstelle im System stehen. Das Zertifikat selbst prüfen:

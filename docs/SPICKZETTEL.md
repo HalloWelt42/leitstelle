@@ -6,13 +6,17 @@ In den Beispielen heißt der Rechner der Leitstelle `leitstelle`; dort die eigen
 
 | Was | Wo |
 |---|---|
-| Oberfläche und Verwaltung | `https://leitstelle:8531/` (nur aus privaten Netzen und VPN) |
+| Oberfläche und Verwaltung | `https://leitstelle:8531/` (nur aus privaten Netzen und VPN; mit `LEITSTELLE_ANMELDUNG=posten` nach Anmeldung) |
+| Verwaltung für eigene Skripte | `https://leitstelle:8531/api/...` mit `Authorization: Bearer <App-Schlüssel der Kellerwolke>` |
+| Anmelden, Abmelden | `/_leitstelle/anmelden`, `POST /_leitstelle/abmelden` |
 | Fassade für Anwendungen | `https://leitstelle:8531/v1` mit `Authorization: Bearer <Schlüssel>` |
 | Gesundheit | `https://leitstelle:8531/gesundheit` |
 | Entwürfe | `http://leitstelle:8535/mockups/index.html` |
 | Telefon | dieselbe Adresse; schmale Bildschirme bekommen die eigene Ansicht `/mobil` |
 
 ## Starten
+
+Vorher in der `.env` entscheiden: `LEITSTELLE_ANMELDUNG=posten` oder `offen` (siehe `docker-compose.yml`).
 
 ```bash
 docker compose up -d --build
@@ -40,7 +44,7 @@ docker compose stop leitstelle && tar -czf leitstelle_$(date +%Y%m%d_%H%M).tar.g
 
 ```bash
 tools/ausrollen.sh                        # Ziel des Hauses aus handbuch ziel leitstelle
-ZIEL=benutzer@rechner tools/ausrollen.sh  # ein anderer Rechner
+ZIEL=benutzer@rechner ANMELDUNG=offen tools/ausrollen.sh  # ein anderer Rechner, ohne Anmeldung
 ```
 
 ## Maschinenraum (Knoten-Agent je Rechner)

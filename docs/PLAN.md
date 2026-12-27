@@ -71,7 +71,8 @@ Stand 16.10.2026 (Fassung 0.4): gebaut, geprüft und auf einem Raspberry Pi in B
 
 ## Staffel 3: Protokoll, Bibliotheken, erster Umbau
 
-- WebSocket-Kanal vollständig (Anmeldung, Herzschlag, Signale, Fragen, Reservierung).
+- WebSocket-Kanal vollständig (Anmeldung, Herzschlag, Signale, Fragen, Reservierung). `/api/kanal` gehört heute der Oberfläche
+  und steht hinter deren Anmeldung; der Kanal für Anwendungen braucht einen eigenen freien Weg mit Prüfung im Kern.
 - `leitstelle-client` für Python und TypeScript mit denselben JSON-Schemata; Beispielanwendung.
 - Fundus auf Stufe 3 umbauen (Signale drosseln die Masseneinbettung), danach Zusage; Modell-Manager
   in beiden zurückbauen.
@@ -97,8 +98,8 @@ Stand 16.10.2026 (Fassung 0.4): gebaut, geprüft und auf einem Raspberry Pi in B
 
 ## Staffel 5: Sicherheit
 
-- Zonen und Herkunftsprüfung, Rate je Anwendung, Passkey-Anmeldung der Oberfläche mit Einmalcode als
-  Rückfall, HTTPS mit eigenem Zertifikat und Anleitung, verschlüsselte Geheimnisse mit Auge und
+- Anmeldung der Oberfläche und Verwaltung: gebaut mit dem Konto der Kellerwolke (LS-43, ARCHITEKTUR 8).
+- Zonen und Herkunftsprüfung, Rate je Anwendung, HTTPS mit eigenem Zertifikat und Anleitung, verschlüsselte Geheimnisse mit Auge und
   Prüfprotokoll, Schlüssel externer Anbieter nur noch hier.
 - Durchsicht mit mehreren Prüfagenten je Bereich (Zugänge, Aufträge, Knotenbefehle, Fassade), die nur
   berichten.
@@ -124,7 +125,7 @@ Stand 16.10.2026 (Fassung 0.4): gebaut, geprüft und auf einem Raspberry Pi in B
 1. Name: ENTSCHIEDEN 16.10.2026, Leitstelle.
 2. Betriebsort: ENTSCHIEDEN 16.10.2026, der Nutzer will das System allgemein auf dem Pi (Pi Archiv in Docker, Datenordner auf der SSD).
 3. Sprache des Knoten-Agenten: ENTSCHIEDEN 16.10.2026, Python (eine Sprache im Projekt).
-4. Oberfläche: Passkey-Anmeldung schon in Staffel 1 oder erst in Staffel 5 (bis dahin nur Heimnetz).
+4. Anmeldung der Oberfläche: ENTSCHIEDEN 27.12.2026, Konto der Kellerwolke wie bei den anderen Apps, kein eigener Passkey.
 5. Externe Anbieter: nur Externer Anbieter zu Beginn, oder von Anfang an ein allgemeiner
    OpenAI-kompatibler Anbieter mit Kostenmodell.
 

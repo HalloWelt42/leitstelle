@@ -1,0 +1,2 @@
+# Anmeldeposten vor Oberfläche und Verwaltung (LS-43), aus dem Appkern; nur für das Abbild leitstelle-posten.
+appkern[posten] @ https://github.com/HalloWelt42/appkern/archive/3f2003c05113f756aff1ee86a656889573a71f96.tar.gz

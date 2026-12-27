@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 from contextlib import suppress
 from typing import Any
+from urllib.parse import unquote
 
 from fastapi import HTTPException, Request
 from fastapi.responses import JSONResponse
@@ -16,6 +17,9 @@ from ..fach.verzeichnis import Verzeichnis
 from ..fach.vermittlung import Vermittlung
 from ..konfig import Konfig
 from ..ports.ablage.repositorien import Ablage
+
+# Das angemeldete Konto: diesen Kopf setzt nur der Vorschaltdienst nach der Anmeldung, einen mitgeschickten streicht er.
+KONTO_KOPF = "X-Leitstelle-Konto"
 
 # So lange wartet ein Lesen höchstens auf Schreibungen, die noch in der Schreibfolge stehen.
 GESCHRIEBEN_WARTEN_S = 2.0
@@ -96,7 +100,10 @@ def nur_heimnetz(request: Request) -> None:
 
 
 def wer(request: Request) -> str:
-    return f"oberflaeche {herkunft(request) or 'lokal'}"
+    """Wer die Verwaltung bedient, fürs Prüfprotokoll: Herkunft und, hinter der Anmeldung, das Konto."""
+    ort = herkunft(request) or "lokal"
+    konto = unquote(request.headers.get(KONTO_KOPF, ""))[:60] if konfig(request).vorschaltung else ""
+    return f"oberflaeche {konto} ({ort})" if konto else f"oberflaeche {ort}"
 
 
 def json_daten(obj: Any) -> Any:

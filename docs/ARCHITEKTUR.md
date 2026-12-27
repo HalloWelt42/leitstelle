@@ -346,8 +346,12 @@ immer die passende Verdichtung. Lange Listen liefert die Schnittstelle seitenwei
   verdeckt, das Auge deckt auf (mit Eintrag im Prüfprotokoll), neu erzeugen nur bewusst mit Bestätigung.
   Herkunftsadressen je Anwendung, Rate je Minute, alles serverseitig geprüft.
 - Externe Anbieter: der Schlüssel liegt nur in der Leitstelle; Anwendungen sehen ihn nie.
-- Oberfläche: nur aus Heimnetz und VPN, Anmeldung mit Passkey, Einmalcode als Rückfall, HTTPS mit
-  eigenem Zertifikat.
+- Oberfläche und Verwaltung: nur aus Heimnetz und VPN, HTTPS mit eigenem Zertifikat, dahinter eine Anmeldung mit dem
+  Konto der Kellerwolke (LS-43). Sie sitzt im Vorschaltdienst, dem einzigen Weg zum Kern: Er fragt vor jeder Anfrage den
+  Anmeldeposten des Appkerns. Ohne Anmeldung gehen nur die in `deploy/Caddyfile` genannten Wege durch, alles andere und
+  jeder neue Weg ist zu. Frei sind die Fassade und der Kanal der Knoten, weil der Kern dort selbst einen Schlüssel prüft,
+  dazu `/gesundheit` und die Symbole. Eigene Skripte weisen sich an der Verwaltung mit einem App-Schlüssel der Kellerwolke
+  aus; der Schlüssel einer Anwendung öffnet die Verwaltung nicht. Das Prüfprotokoll nennt Konto und Herkunft.
 - Agenten lesen keine Nutzerdaten; sie messen und steuern Dienste nur auf Befehl.
 - Alles, was die Oberfläche ausgraut, weist der Server selbst ab.
 - Anschlussstellen minimal-invasiv: jede Anschlussstelle (Rechner, Dienst, externer Anbieter, Anwendung)
@@ -416,7 +420,7 @@ für Fachlogik und für Dinge, die es nicht passend gibt.
 | Kern | FastAPI, Pydantic v2 (Modelle und JSON-Schema-Export), httpx (Streams ohne Lese-Zeitgrenze), uvicorn | Hausstandard |
 | Datenhaltung | SQLAlchemy 2 (async) mit aiosqlite, Alembic für Migrationen | Migrationen beim Start wie TubeVault |
 | Geheimnisse | `cryptography` (Fernet) für Schlüssel und Anbieter-Token | geprüfte Verschlüsselung statt eigener |
-| Anmeldung Oberfläche | `py_webauthn` (Passkey), `pyotp` (Einmalcode) | wie bei FauPeeN bewährt |
+| Anmeldung Oberfläche | Anmeldeposten des Appkerns (`appkern.posten`), Vorschaltdienst mit `forward_auth` | ein Konto für alle Apps des Verbunds |
 | Knoten-Agent | `websockets` für den Kanal, `pydantic` für die Nutzlasten; Messwerte über Bordmittel, auf dem Mac macmon als Zusatz | eine Sprache, überall vorhanden, keine Übersetzung nötig |
 | Protokoll-Typen | JSON-Schema aus Pydantic, TypeScript-Typen daraus mit `json-schema-to-typescript` | eine Wahrheit für Kern, Bibliothek und Oberfläche |
 | Tests | pytest (Tabellen-Tests für Zuteiler, Speicherplaner, Regelgraphen), vitest, Playwright für die Oberfläche | Standard |

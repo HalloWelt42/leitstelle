@@ -2,7 +2,12 @@
 # Leitstelle auf einen Rechner im Netz ausrollen: hochladen, dort holen, bauen, starten.
 # Nutzung: tools/ausrollen.sh                        Ziel, Ordner und Datenordner des Hauses aus der privaten Wahrheit
 #                                                     (handbuch ziel leitstelle)
-#          ZIEL=benutzer@rechner tools/ausrollen.sh   ein anderer Rechner; ORDNER=/pfad DATEN=/pfad zusätzlich möglich
+#          ZIEL=benutzer@rechner ANMELDUNG=offen tools/ausrollen.sh   ein anderer Rechner; ORDNER=/pfad DATEN=/pfad
+#                                                     zusätzlich möglich
+# Anmeldung (LS-43): im Haus steht die Verwaltung hinter dem Konto der Kellerwolke (ANMELDUNG=posten, Adresse aus
+# handbuch ziel kellerwolke). Auf einem anderen Rechner sagt ANMELDUNG es ausdrücklich: posten (dazu KELLERWOLKE=https://...)
+# oder offen. Die Werte schreibt es dort in die .env des Klons, damit auch ein docker compose von Hand sie nimmt. Nach dem
+# Start prüft es, dass die Verwaltung ohne Anmeldung wirklich zu ist.
 # Ausgerollt wird nur, was im Repository liegt. Der Bau scheitert, wenn ein Test rot ist;
 # dann läuft der alte Stand weiter. Gebaut wird, während der alte Stand weiterläuft; neu gestartet erst, wenn
 # kein Auftrag mehr über die Leitstelle läuft (Lagebild: laeuft oder zugeteilt), damit keine Anfrage einer App
@@ -40,7 +45,14 @@ if [ -z "${ZIEL:-}" ]; then
   DATEN="${DATEN:-$(ziel_wert LEITSTELLE_DATENORDNER)}"
   NAMEN="${NAMEN:-$(ziel_wert namen)}"
   UEBERSETZER="$(ziel_wert LEITSTELLE_UEBERSETZER_ADRESSE)"
+  ANMELDUNG="${ANMELDUNG:-posten}"
+  KELLERWOLKE="${KELLERWOLKE:-$("$handbuch_befehl" ziel kellerwolke adresse)}"
 fi
+case "${ANMELDUNG:-}" in
+  offen) ;;
+  posten) [ -n "${KELLERWOLKE:-}" ] || { echo "Abbruch: ANMELDUNG=posten braucht KELLERWOLKE=https://..." >&2; exit 1; } ;;
+  *) echo "Abbruch: ANMELDUNG ist posten oder offen, nicht '${ANMELDUNG:-}'" >&2; exit 1 ;;
+esac
 VORNE_PORT="$(ziel_wert port:vorne)"
 ENTWUERFE_PORT="$(ziel_wert port:entwuerfe)"
 ORDNER="${ORDNER:-/home/${ZIEL%@*}/leitstelle}"
@@ -57,8 +69,26 @@ echo "Rolle aus: $(git -C "$HIER" log -1 --format='%h %s' | cut -c1-80)"
 ssh "$ZIEL" "set -e
   mkdir -p '$DATEN'
   if [ ! -d '$ORDNER/.git' ]; then rm -rf '$ORDNER' && git clone --quiet '$QUELLE' '$ORDNER'; fi
-  cd '$ORDNER' && git fetch --quiet origin && git reset --quiet --hard origin/main
-  LEITSTELLE_DATENORDNER='$DATEN' docker compose build"
+  cd '$ORDNER' && git fetch --quiet origin && git reset --quiet --hard origin/main"
+
+# Einstellungen des Betriebs in die .env auf dem Zielrechner; übrige Zeilen dort bleiben
+PROFIL=""; if [ "$ANMELDUNG" = posten ]; then PROFIL=posten; fi
+ssh "$ZIEL" "cd '$ORDNER' && umask 077 && python3 -c '
+import sys
+neu = dict(z.split(\"=\", 1) for z in sys.stdin.read().splitlines() if \"=\" in z)
+try:
+    alt = open(\".env\").read().splitlines()
+except FileNotFoundError:
+    alt = []
+open(\".env\", \"w\").write(\"\".join(z + chr(10) for z in [z for z in alt if z.split(\"=\", 1)[0] not in neu] + [k + \"=\" + w for k, w in neu.items()]))
+'" <<UMGEBUNG
+LEITSTELLE_DATENORDNER=$DATEN
+LEITSTELLE_UEBERSETZER_ADRESSE=${UEBERSETZER:-}
+LEITSTELLE_ANMELDUNG=$ANMELDUNG
+LEITSTELLE_KELLERWOLKE_ADRESSE=${KELLERWOLKE:-}
+COMPOSE_PROFILES=$PROFIL
+UMGEBUNG
+ssh "$ZIEL" "cd '$ORDNER' && docker compose build"
 
 PI_HOST="${ZIEL#*@}"
 NAMEN="${NAMEN:-$PI_HOST}"
@@ -80,10 +110,10 @@ else
   echo "Zertifikat: ausgestellt für $NAMEN leitstelle.local, gültig bis $(openssl x509 -in "$ARBEIT/leitstelle.pem" -noout -enddate | cut -d= -f2)"
 fi
 HTTPS="https://$PI_HOST:$VORNE_PORT"
-# Laufende Aufträge über HTTPS; eine Zahl, auch wenn keiner antwortet (sonst meldete pipefail zwei Zeilen und das Warten
-# liefe bis zur Grenze)
+# Laufende Aufträge, im Container gefragt (die Verwaltung steht außen hinter der Anmeldung); eine Zahl, auch wenn keiner
+# antwortet (sonst meldete pipefail zwei Zeilen und das Warten liefe bis zur Grenze)
 laufend() {
-  { curl -fsS -m 10 --cacert "$HAUSSTELLE" "$HTTPS/api/lage" 2>/dev/null || true; } | python3 -c 'import sys, json
+  { ssh "$ZIEL" "docker exec leitstelle python -c 'import urllib.request as u; print(u.urlopen(\"http://127.0.0.1:8530/api/lage\", timeout=10).read().decode())'" 2>/dev/null || true; } | python3 -c 'import sys, json
 try:
     print(sum(1 for a in json.load(sys.stdin).get("auftraege", []) if a.get("zustand") in ("laeuft", "zugeteilt")))
 except ValueError:
@@ -96,7 +126,8 @@ if [ "${SOFORT:-}" != 1 ]; then
   BIS=$(( $(date +%s) + ${WARTEN_S:-600} ))
   while [ "$(laufend)" != 0 ] && [ "$(date +%s)" -lt "$BIS" ]; do sleep 1; done
 fi
-ssh "$ZIEL" "set -e; cd '$ORDNER' && LEITSTELLE_DATENORDNER='$DATEN' LEITSTELLE_UEBERSETZER_ADRESSE='${UEBERSETZER:-}' docker compose up -d && docker compose ps"
+# Der Vorschaltdienst liest seine Datei nur beim Start, und Docker bemerkt eine geänderte Datei nicht: darum immer neu
+ssh "$ZIEL" "set -e; cd '$ORDNER' && docker compose up -d && docker compose up -d --no-deps --force-recreate vorne && docker compose ps"
 
 # Aufräumen auf dem Zielrechner, nur nach gelungenem Ausrollen: verwaiste Abbilder ohne Namen (docker image prune) und
 # der Baucache bis auf die Grenze; benannte Abbilder und laufende Container bleiben. Gibt den freigegebenen Platz aus.
@@ -116,8 +147,22 @@ gesund() {
   curl -fsS --cacert "$HAUSSTELLE" "$HTTPS/gesundheit" >/dev/null 2>&1 \
     && curl -fsS "http://$PI_HOST:$ENTWUERFE_PORT/gesundheit" >/dev/null 2>&1
 }
+# Die Anmeldung gilt wirklich: ohne sie antwortet die Verwaltung mit 401. Sonst ist das Ausrollen gescheitert.
+anmeldung_pruefen() {
+  [ "$ANMELDUNG" = posten ] || return 0
+  local pfad code
+  for pfad in /api/lage /api/pruefprotokoll /; do
+    code="$(curl -s -o /dev/null -m 10 -w '%{http_code}' --cacert "$HAUSSTELLE" "$HTTPS$pfad" || true)"
+    if [ "$code" != 401 ]; then
+      echo "Abbruch: $pfad antwortet ohne Anmeldung mit $code statt 401; die Anmeldung greift nicht" >&2
+      return 1
+    fi
+  done
+  echo "Anmeldung: Oberfläche und Verwaltung sind ohne Anmeldung zu"
+}
 for _ in $(seq 1 60); do
   if gesund; then
+    anmeldung_pruefen || exit 1
     echo "Läuft: Leitstelle $HTTPS/  Entwürfe http://$PI_HOST:$ENTWUERFE_PORT/  (Version $(curl -fsS --cacert "$HAUSSTELLE" "$HTTPS/gesundheit" | python3 -c 'import sys,json; print(json.load(sys.stdin)["version"])'))"
     aufraeumen
     exit 0

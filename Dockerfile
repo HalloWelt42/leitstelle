@@ -1,5 +1,6 @@
 # Leitstelle auf dem Pi. Ein Abbild je Dienst über Bauziele:
 #   leitstelle  Kern mit Fassade, Verwaltung, Kanal und Oberfläche (Port 8530)
+#   posten      Anmeldeposten vor Oberfläche und Verwaltung (Port 8569, nur im inneren Netz)
 #   entwuerfe   die Entwürfe als Leitfaden (Port 8535)
 # Der Bau scheitert, wenn ein Test rot ist oder die Oberfläche Typfehler hat; ausgeliefert wird nur Geprüftes.
 
@@ -9,6 +10,8 @@ WORKDIR /app
 COPY version.json ./
 COPY backend/ backend/
 COPY tools/schein_laeufer.py tools/messen_fassade.py tools/
+# Die Tests lesen, welche Wege ohne Anmeldung durchgehen
+COPY deploy/Caddyfile deploy/
 # Der Maschinenraum (eigenes Repo) dient als echter Knoten-Agent in den Ende-zu-Ende-Tests
 ARG MASCHINENRAUM=https://github.com/HalloWelt42/maschinenraum/archive/refs/heads/main.tar.gz
 RUN pip install --no-cache-dir -e "backend[test]" "$MASCHINENRAUM" \
@@ -40,6 +43,16 @@ ENV LEITSTELLE_DATEN=/daten LEITSTELLE_OBERFLAECHE=/app/oberflaeche LEITSTELLE_P
 EXPOSE 8530
 HEALTHCHECK --interval=30s --timeout=5s --retries=3 CMD python -c "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8530/gesundheit', timeout=4).status == 200 else 1)"
 CMD ["python", "-m", "leitstelle"]
+
+# ── Anmeldeposten ────────────────────────────────────────────────────────
+FROM python:3.13-slim AS posten
+WORKDIR /app
+COPY deploy/posten-anforderungen.txt ./
+RUN pip install --no-cache-dir -r posten-anforderungen.txt
+ENV PYTHONUNBUFFERED=1
+EXPOSE 8569
+HEALTHCHECK --interval=30s --timeout=5s --retries=3 CMD python -c "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8569/_leitstelle/anmelden', timeout=4).status == 200 else 1)"
+CMD ["python", "-m", "appkern.posten"]
 
 # ── Entwürfe ─────────────────────────────────────────────────────────────
 FROM nginx:1.27-alpine AS entwuerfe

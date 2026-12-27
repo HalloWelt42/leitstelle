@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Zugang einer Anwendung in der Leitstelle anlegen, ohne den Schlüssel anzuzeigen: er geht nur in eine Datei mit den
 Rechten 600 (wie app_zugang der Kellerwolke). Gibt es die Anwendung schon, wird ihr Schlüssel übernommen; fehlende
-Fähigkeiten kommen dazu, weggenommen wird nichts. Spricht die Verwaltung der Leitstelle an (nur aus dem Heimnetz).
+Fähigkeiten kommen dazu, weggenommen wird nichts. Spricht die Verwaltung der Leitstelle an (nur aus dem Heimnetz); steht
+sie hinter der Anmeldung (LS-43), weist es sich mit dem App-Schlüssel aus VERWALTUNG_SCHLUESSEL aus.
 
     python3 tools/anwendung_zugang.py --name Helfer-Probe --faehigkeiten musik --datei ~/.config/leitstelle/helfer-probe.schluessel
 """
@@ -18,6 +19,7 @@ import urllib.request
 from pathlib import Path
 
 VORGABE_ADRESSE = "https://192.168.178.49:8531"
+VERWALTUNG_SCHLUESSEL = Path.home() / ".config" / "leitstelle" / "verwaltung.schluessel"
 
 
 def tls_pruefung() -> ssl.SSLContext:
@@ -29,9 +31,16 @@ def tls_pruefung() -> ssl.SSLContext:
     return kontext
 
 
+def verwaltungskopf() -> dict[str, str]:
+    """Der Ausweis für die Verwaltung (App-Schlüssel der Kellerwolke); leer, wenn es die Datei nicht gibt."""
+    if not VERWALTUNG_SCHLUESSEL.is_file():
+        return {}
+    return {"Authorization": f"Bearer {VERWALTUNG_SCHLUESSEL.read_text(encoding='utf-8').strip()}"}
+
+
 def anfrage(adresse: str, methode: str, pfad: str, daten: dict | None = None) -> dict:
     koerper = json.dumps(daten).encode() if daten is not None else None
-    r = urllib.request.Request(f"{adresse}{pfad}", data=koerper, method=methode, headers={"Content-Type": "application/json"})
+    r = urllib.request.Request(f"{adresse}{pfad}", data=koerper, method=methode, headers={"Content-Type": "application/json", **verwaltungskopf()})
     with urllib.request.urlopen(r, timeout=20, context=tls_pruefung()) as antwort:
         return json.load(antwort)
 
