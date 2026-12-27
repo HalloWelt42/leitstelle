@@ -160,7 +160,7 @@ anmeldung_pruefen() {
   done
   echo "Anmeldung: Oberfläche und Verwaltung sind ohne Anmeldung zu"
 }
-for _ in $(seq 1 60); do
+for _ in $(seq 1 240); do
   if gesund; then
     anmeldung_pruefen || exit 1
     echo "Läuft: Leitstelle $HTTPS/  Entwürfe http://$PI_HOST:$ENTWUERFE_PORT/  (Version $(curl -fsS --cacert "$HAUSSTELLE" "$HTTPS/gesundheit" | python3 -c 'import sys,json; print(json.load(sys.stdin)["version"])'))"

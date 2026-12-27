@@ -12,7 +12,7 @@ schluessel_orte:
   - "Pi: `uebersetzer.schluessel` im Datenordner: App-Schlüssel der Kellerwolke für die App Leitstelle, mit dem der Übersetzer sie einlässt; ohne ihn ist der Übersetzer nicht angeschlossen (ersetzen: Zugang Leitstelle in der Kellerwolke erneuern)"
   - "Datenbank (verschlüsselt mit dem Tresor): Schlüssel der Anwendungen, der Knoten (Maschinenraum) und externer Anbieter"
 einrichten: einrichten.sh
-stand: 0b39c36
+stand: 913f823
 ---
 
 # Leitstelle
@@ -180,7 +180,8 @@ Dienst anhalten, Archiv in den Datenordner entpacken, starten; Probe wie in Schr
 - Das Ausrollen bricht beim Bauen ab: ein Test ist rot oder die Oberfläche hat Typfehler; der alte Stand läuft weiter.
   Die Ausgabe des Baus nennt den Test.
 - Das Ausrollen wartet: es lässt laufende Aufträge auslaufen, höchstens `WARTEN_S` Sekunden (Vorgabe 600);
-  `SOFORT=1 tools/ausrollen.sh` startet ohne zu warten.
+  `SOFORT=1 tools/ausrollen.sh` startet ohne zu warten. Nach dem Umschalten wartet es bis zu vier Minuten auf den Start; auf einem
+  ausgelasteten Pi dauert er über eine.
 - Ein Ausrollen einer anderen App bricht im Schritt "Zugänge" mit 401 ab: Ihr Appkern kennt den Ausweis noch nicht
   (`tools/appkern.sh` der App) oder `~/.config/leitstelle/verwaltung.schluessel` fehlt. Neu ausstellen auf dem Rechner der
   Kellerwolke mit `tools/app_zugang.py --konto admin --app Leitstelle-Verwaltung --datei <Datei> --erneuern`.
