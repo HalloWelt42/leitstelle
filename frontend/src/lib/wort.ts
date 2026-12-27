@@ -25,6 +25,7 @@ export const FAEHIGKEIT: Record<Faehigkeit, { wort: string; symbol: string; farb
   stimme_klonen: { wort: 'Stimmklon', symbol: 'fa-clone', farbe: 'var(--rose)', klasse: 'stimme' },
   sprecher_erkennen: { wort: 'Sprecher erkennen', symbol: 'fa-fingerprint', farbe: 'var(--minze)', klasse: 'hoeren' },
   sprecher_trennen: { wort: 'Sprecher trennen', symbol: 'fa-people-arrows', farbe: 'var(--minze)', klasse: 'hoeren' },
+  stimme_entfernen: { wort: 'Stimme entfernen', symbol: 'fa-layer-group', farbe: 'var(--minze)', klasse: 'hoeren' },
   musik: { wort: 'Musik', symbol: 'fa-music', farbe: 'var(--violett)', klasse: 'musik' },
   werkzeug: { wort: 'Werkzeuge', symbol: 'fa-screwdriver-wrench', farbe: 'var(--sand)', klasse: 'werkzeug' },
   ton: { wort: 'Ton bearbeiten', symbol: 'fa-wave-square', farbe: 'var(--minze)', klasse: 'hoeren' },

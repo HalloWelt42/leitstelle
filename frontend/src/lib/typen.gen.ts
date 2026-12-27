@@ -35,6 +35,7 @@ export type Faehigkeit =
   | 'stimme_klonen'
   | 'sprecher_erkennen'
   | 'sprecher_trennen'
+  | 'stimme_entfernen'
   | 'musik'
   | 'werkzeug'
   | 'ton'
